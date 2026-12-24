@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Download, FileText, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Download, Loader2 } from "lucide-react";
 import type { TradeRow } from "@/lib/types";
 import {
   tradesToCSV,
@@ -9,9 +9,9 @@ import {
   formatTradesForPDF,
 } from "@/lib/export";
 
-interface ExportButtonsProps {
+interface ExportMenuProps {
   trades: TradeRow[];
-  isFiltered: boolean;
+  /** What the list is narrowed to, or "" when it shows everything. */
   filterLabel: string;
 }
 
@@ -33,11 +33,9 @@ function todayStr(): string {
   return `${y}-${m}-${day}`;
 }
 
-export default function ExportButtons({
-  trades,
-  isFiltered,
-  filterLabel,
-}: ExportButtonsProps) {
+export default function ExportMenu({ trades, filterLabel }: ExportMenuProps) {
+  const isFiltered = filterLabel !== "";
+  const menuRef = useRef<HTMLDetailsElement>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -187,44 +185,51 @@ export default function ExportButtons({
     }
   }
 
-  const disabled = busy !== null || trades.length === 0;
+  // Close on Escape or a click elsewhere, like any other menu.
+  useEffect(() => {
+    const close = (e: Event) => {
+      const menu = menuRef.current;
+      if (!menu?.open) return;
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !menu.contains(e.target as Node)) menu.open = false;
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, []);
+
+  async function run(exportFn: () => Promise<void>) {
+    if (menuRef.current) menuRef.current.open = false;
+    await exportFn();
+  }
+
+  const itemCls = "block w-full rounded px-3 py-2 text-left text-sm text-white hover:bg-white/5 disabled:opacity-50";
 
   return (
-    <div className="flex flex-col items-end gap-1">
-      <p className={`text-xs ${isFiltered ? "text-gold/70" : "text-muted"}`}>
-        {isFiltered
-          ? `Exporting ${trades.length} filtered trades (${filterLabel})`
-          : `Exporting all ${trades.length} trades`}
-      </p>
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={handleCSV}
-          disabled={disabled}
-          className="inline-flex items-center gap-1.5 rounded-md border border-gold bg-bg px-3 py-1.5 font-display text-xs tracking-widest text-gold transition hover:bg-gold hover:text-black disabled:opacity-50"
-        >
-          {busy === "csv" ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Download className="h-3.5 w-3.5" />
-          )}
-          EXPORT CSV
+    <details ref={menuRef} className="relative">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md border border-white/10 bg-panel px-3 py-1.5 text-xs text-muted hover:text-white [&::-webkit-details-marker]:hidden">
+        {busy ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+        ) : (
+          <Download className="h-3.5 w-3.5" aria-hidden />
+        )}
+        Export
+      </summary>
+      <div className="absolute right-0 z-20 mt-1 w-56 rounded-md border border-white/10 bg-panel p-1 shadow-xl">
+        <p className="px-3 py-2 text-xs text-muted">
+          {trades.length} trade{trades.length === 1 ? "" : "s"}
+          {isFiltered ? ` (${filterLabel})` : ""}
+        </p>
+        <button type="button" disabled={busy !== null} onClick={() => run(handleCSV)} className={itemCls}>
+          Spreadsheet (CSV)
         </button>
-        <button
-          type="button"
-          onClick={handlePDF}
-          disabled={disabled}
-          className="inline-flex items-center gap-1.5 rounded-md border border-gold bg-bg px-3 py-1.5 font-display text-xs tracking-widest text-gold transition hover:bg-gold hover:text-black disabled:opacity-50"
-        >
-          {busy === "pdf" ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <FileText className="h-3.5 w-3.5" />
-          )}
-          EXPORT PDF
+        <button type="button" disabled={busy !== null} onClick={() => run(handlePDF)} className={itemCls}>
+          PDF
         </button>
       </div>
-      {error ? <p className="text-xs text-loss">{error}</p> : null}
-    </div>
+      {error ? <p role="alert" className="absolute right-0 mt-1 whitespace-nowrap text-xs text-loss">{error}</p> : null}
+    </details>
   );
 }

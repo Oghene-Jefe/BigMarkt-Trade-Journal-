@@ -13,7 +13,8 @@ export default function ReportCardsExportPage() {
         items={[
           <>On <strong>Journal &rarr; Stats</strong>, find the Weekly/Monthly Report Card section</>,
           <>Generate a shareable card for the period</>,
-          <>Use the export buttons to download as <strong>CSV</strong> or <strong>PDF</strong>, or share the card image directly</>,
+          <>Download or share the card image</>,
+          <>To download your trades, go to <strong>Journal &rarr; List &rarr; Export</strong> and choose a spreadsheet (CSV) or PDF</>,
         ]}
       />
 

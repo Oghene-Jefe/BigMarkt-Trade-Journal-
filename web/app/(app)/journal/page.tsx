@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { supabaseServer } from "@/lib/supabase/server";
 import { getActiveAccount } from "@/lib/accounts";
 import JournalClient from "./JournalClient";
@@ -8,25 +9,10 @@ import { JournalHeader } from "@/components/layout/SectionHeaders";
 
 export const dynamic = "force-dynamic";
 
-type View = "all" | "my_trades" | "signals" | "news";
-
-function parseView(v: string | string[] | undefined): View {
-  const s = Array.isArray(v) ? v[0] : v;
-  if (s === "my_trades" || s === "signals" || s === "news") return s;
-  return "all";
-}
-
 function parseDate(v: string | string[] | undefined): string | null {
   const s = Array.isArray(v) ? v[0] : v;
   return s ?? null;
 }
-
-const TABS: { key: View; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "my_trades", label: "My trades" },
-  { key: "signals", label: "Following" },
-  { key: "news", label: "News" },
-];
 
 export default async function JournalPage({
   searchParams,
@@ -34,7 +20,8 @@ export default async function JournalPage({
   searchParams: Promise<{ view?: string | string[]; date?: string | string[] }>;
 }) {
   const sp = await searchParams;
-  const view = parseView(sp.view);
+  // Old ?view=my_trades / ?view=signals links simply show the full list.
+  const showNews = sp.view === "news";
   const initialDate = parseDate(sp.date);
 
   const sb = await supabaseServer();
@@ -46,29 +33,16 @@ export default async function JournalPage({
           See INFRASTRUCTURE.md → Hidden features. */}
       <JournalHeader />
 
-      <div className="flex flex-wrap gap-2">
-        {TABS.map((t) => {
-          const active = t.key === view;
-          return (
-            <Link
-              key={t.key}
-              href={`/journal?view=${t.key}`}
-              className={`rounded-md px-3 py-1.5 text-xs transition ${
-                active
-                  ? "bg-gold text-black"
-                  : "border border-white/10 bg-panel text-muted hover:text-white"
-              }`}
-            >
-              {t.label}
-            </Link>
-          );
-        })}
-      </div>
-
-      {view === "news" ? (
-        <NewsView sb={sb} />
+      {showNews ? (
+        <div className="space-y-3">
+          <Link href="/journal" className="inline-flex items-center gap-1 text-sm text-muted hover:text-white">
+            <ArrowLeft size={14} aria-hidden />
+            Back to trades
+          </Link>
+          <NewsView sb={sb} />
+        </div>
       ) : (
-        <TradesView sb={sb} view={view} initialDate={initialDate} />
+        <TradesView sb={sb} initialDate={initialDate} />
       )}
     </div>
   );
@@ -76,22 +50,15 @@ export default async function JournalPage({
 
 async function TradesView({
   sb,
-  view,
   initialDate,
 }: {
   sb: Awaited<ReturnType<typeof supabaseServer>>;
-  view: Exclude<View, "news">;
   initialDate: string | null;
 }) {
   const { data: { user } } = await sb.auth.getUser();
   const { activeId } = await getActiveAccount(sb, user!.id);
 
   let query = sb.from("trades").select("*");
-  if (view === "my_trades") {
-    query = query.neq("capture_source", "signal");
-  } else if (view === "signals") {
-    query = query.eq("capture_source", "signal");
-  }
   // Scope the journal to the active account (single source of truth from the
   // global switcher in the shell).
   if (activeId) {
@@ -122,30 +89,7 @@ async function TradesView({
     );
   }
 
-  // Signals fan-out is not yet built — capture_source = 'signal' is never
-  // written, so this list will always be empty until fan-out ships.
-  if (view === "signals" && trades.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center rounded-lg border border-white/10 bg-panel py-20 text-center">
-        <p className="text-base font-semibold text-white">Follow verified traders and their trades appear here.</p>
-        <p className="mt-3 max-w-sm text-sm text-muted">
-          When you follow a trader, their verified trades show up in this tab.
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      {view === "signals" && trades.length > 0 ? (
-        <p className="rounded-md border border-white/10 bg-panel p-3 text-xs text-muted">
-          Trades from traders you follow. These are excluded from your personal
-          performance score.
-        </p>
-      ) : null}
-      <JournalClient trades={trades} violationCounts={violationCounts} initialDate={initialDate} />
-    </div>
-  );
+  return <JournalClient trades={trades} violationCounts={violationCounts} initialDate={initialDate} />;
 }
 
 // Returns [startOfWeekMonday, startOfMondayAfterNext) in UTC as ISO strings.
