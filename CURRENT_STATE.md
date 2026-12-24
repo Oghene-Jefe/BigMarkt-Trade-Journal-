@@ -554,6 +554,15 @@ Branches: 8 unmerged `automation/documentation-sync*` + `codex/documentation-syn
     - Account deletion (the app now sends a support request email; web self-service still missing).
 - Web privacy rules carry over unchanged: never show raw `pnl` on public/social surfaces (use return_pct / rr_ratio); the service-role key never ships in the app.
 
+### Mobile progress — 2026-12-24
+- **Aligned with the simplified web (mobile PR #3, branch `feat/align-with-web`, not merged or released).** Pairs with web PR #17; web #16 (four-item menu) is already live.
+  - Trade form: pair, buy/sell, result and amount first; prices and notes fold away. A loss needs no minus sign. Buy/sell and result have no default (a rushed save used to record a $0 win).
+  - Journal filters: All / Automatic / Manual, shown only when both kinds exist (replaces All / Cloud / EA / Manual). Simpler cards on Journal and Home.
+  - Usernames: hyphens accepted in Edit profile, like web.
+  - Gold pip size now matches on web and mobile.
+- Tested in the browser build at phone size with a local stand-in database. Still to do: a real-phone and tablet check, then release with `eas update` once web #17 is live.
+- Known differences left as they are: web Stats has an "All accounts" option and the app shows the selected account only (owner decision 2026-09-15); the app can delete EA trades and the web screens don't offer it.
+
 ## Hard Rules
 - PROP FIRM + CLOUD (clarified 2026-07-11): the "prop firm = journal-only" rule means copy EXECUTION is permanently disabled on prop accounts — it does NOT ban journaling. Automated READ-ONLY journaling via cloud/MetaApi (investor password + GET-only MetaStats) IS permitted for prop firms — provisionConnectionAction sets journal_mode='automated' for ALL cloud connections; is_prop_firm stays true, keeping the prop_firm badge + the deferred copy-execution lock in force. The EA/manual path still forces prop firms to manual (EAs can violate prop-firm rules; cloud read-only capture does not).
 - `npm run build` is mandatory before every push (tsc --noEmit misses hydration + typed-route errors).
