@@ -8,6 +8,8 @@ import { ruleLabel } from "@/lib/constitution/labels";
 import ShareableTradeCard from "@/components/trade/ShareableTradeCard";
 import { chartProxyUrl } from "@/lib/chart-url";
 import { computeRR } from "@/lib/rr";
+import ConfirmButton from "@/components/ConfirmButton";
+import { deleteTradeAndReturnAction } from "../../actions";
 import CustomRuleChecks, { type CustomRule } from "./CustomRuleChecks";
 
 const SELECT_FIELDS =
@@ -334,6 +336,18 @@ export default async function TradeDetailPage({
           </div>
         </section>
       )}
+
+      {/* Automatic trades can't be deleted (same rule as the detailed table). */}
+      {t.source !== "ea" ? (
+        <form action={deleteTradeAndReturnAction.bind(null, id)} className="border-t border-white/10 pt-4">
+          <ConfirmButton
+            message="Delete this trade? Its chart screenshot will also be removed."
+            className="rounded-md border border-loss/40 px-3 py-1.5 text-sm text-loss hover:bg-loss/10"
+          >
+            Delete trade
+          </ConfirmButton>
+        </form>
+      ) : null}
     </div>
   );
 }

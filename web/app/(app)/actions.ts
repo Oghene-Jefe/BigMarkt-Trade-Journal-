@@ -164,8 +164,10 @@ export async function createTradeAction(_: TradeActionState, fd: FormData): Prom
   const file = fd.get("chart") as File | null;
   const upload = await uploadChartIfPresent(sb, user.id, inserted.id, file);
   if (upload && "error" in upload) {
-    // Trade is saved without chart — surface the upload failure but don't roll back.
-    return { error: upload.error };
+    // Trade is saved without chart — surface the upload failure but don't roll
+    // back. Say it's saved, or people press Save again and log it twice.
+    revalidatePath("/journal");
+    return { error: `Your trade is saved, but the chart wasn't added: ${upload.error} Don't save again. Open the trade in your Journal to add the chart.` };
   }
   if (upload && "path" in upload) {
     await sb.from("trades").update({ chart_path: upload.path }).eq("id", inserted.id).eq("user_id", user.id);
@@ -299,6 +301,12 @@ export async function deleteTradeAction(id: string) {
   }
   revalidatePath("/journal");
   revalidatePath("/dashboard");
+}
+
+// Delete from the trade's own page, which no longer exists afterwards.
+export async function deleteTradeAndReturnAction(id: string) {
+  await deleteTradeAction(id);
+  redirect("/journal");
 }
 
 const visibilitySchema = z.object({ id: z.string().uuid(), visibility: tradeVisibility });

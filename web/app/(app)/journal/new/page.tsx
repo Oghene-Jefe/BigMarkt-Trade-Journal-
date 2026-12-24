@@ -13,10 +13,10 @@ export default async function NewTradePage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="New trade" />
+      <PageHeader title="Add trade" />
       <TradeForm
         action={createTradeAction}
-        submitLabel="Log trade"
+        submitLabel="Save trade"
         accounts={accounts}
         defaultAccountId={activeId}
         accountBalances={accountBalances}
