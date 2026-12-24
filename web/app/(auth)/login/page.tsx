@@ -59,6 +59,10 @@ export default function LoginPage() {
         </div>
 
         <p className="text-center text-xs">
+          <Link href="/download" className="text-gold hover:underline">Get the mobile app</Link>
+        </p>
+
+        <p className="text-center text-xs">
           <Link href="/" className="text-muted hover:text-white">
             ← Back to home
           </Link>

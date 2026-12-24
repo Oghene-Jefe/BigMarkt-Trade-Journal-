@@ -15,6 +15,7 @@ import {
   Pencil,
   Plug,
   ScrollText,
+  Smartphone,
   Shield,
   Users,
   Wallet,
@@ -153,6 +154,7 @@ export default async function MePage() {
 
       <Group title="App">
         <Row href="/notifications" Icon={Bell} label="Notifications" />
+        <Row href="/download" Icon={Smartphone} label="Get the mobile app" hint="Use BigMarkt on your phone" />
         <Row href="/guide" Icon={BookOpen} label="Guide" hint="How everything works" />
         {supportAgent ? <Row href="/support-desk" Icon={Headset} label="Support desk" /> : null}
         <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
