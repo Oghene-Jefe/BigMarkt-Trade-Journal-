@@ -123,3 +123,23 @@ export async function getActiveAccount(
     })),
   };
 }
+
+// Balance to pre-fill "Account balance at open" on a new trade, per account:
+// the current balance, else the starting balance. Accounts with neither are
+// left out. Mirrors the mobile app's loadAccountBalance.
+export async function getAccountBalances(
+  supabase: SupabaseServerClient,
+  userId: string
+): Promise<Record<string, number>> {
+  const { data } = await supabase
+    .from("broker_accounts")
+    .select("id, current_balance, starting_balance")
+    .eq("user_id", userId);
+
+  const out: Record<string, number> = {};
+  for (const row of data ?? []) {
+    const value = Number(row.current_balance ?? row.starting_balance);
+    if (Number.isFinite(value) && value > 0) out[row.id as string] = value;
+  }
+  return out;
+}

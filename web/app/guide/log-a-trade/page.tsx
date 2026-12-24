@@ -18,7 +18,7 @@ export default function LogATradePage() {
 
       <GuideSteps
         items={[
-          <>Go to <strong>Journal &rarr; New Trade</strong></>,
+          <>Go to <strong>Journal &rarr; Add trade</strong></>,
           <>Fill in the fields (see table below)</>,
           <>Optionally attach a chart screenshot</>,
           <>Set this trade&apos;s visibility</>,

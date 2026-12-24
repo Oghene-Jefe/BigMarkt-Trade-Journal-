@@ -1,9 +1,7 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { supabaseServer } from "@/lib/supabase/server";
 import { getActiveAccount } from "@/lib/accounts";
 import CalendarClient from "./CalendarClient";
-import { PageHeader } from "@/components/ui";
+import { JournalHeader } from "@/components/layout/SectionHeaders";
 import type { TradeRow } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -21,17 +19,8 @@ export default async function JournalCalendarPage() {
 
   return (
     <div className="space-y-4">
-      <Link
-        href="/journal"
-        className="inline-flex items-center gap-1 text-xs text-muted hover:text-white"
-      >
-        <ArrowLeft size={12} aria-hidden />
-        <span>Back to journal</span>
-      </Link>
-      <PageHeader
-        title="Calendar"
-        description="Click a day to view its trades in the journal."
-      />
+      <JournalHeader />
+      <p className="text-sm text-muted">Click a day to view its trades in the journal.</p>
       <div className="rounded-lg border border-white/10 bg-panel p-4">
         <CalendarClient trades={(trades ?? []) as TradeRow[]} />
       </div>

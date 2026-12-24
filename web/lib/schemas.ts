@@ -68,25 +68,18 @@ export const tradeVisibility = z.enum(["private", "public", "exclude", "follower
 export const profileVisibility = z.enum(["private", "community", "public"]);
 export const journalMode = z.enum(["manual", "automated"]);
 
+// One username rule for onboarding AND the profile form. They used to differ
+// (onboarding: hyphens only, profile: underscores only), so anyone who signed
+// up with a hyphen could never save their profile again.
 export const usernameSchema = z
   .string()
-  .min(3)
-  .max(30)
-  .regex(/^[a-zA-Z0-9_]+$/, "Username can only contain letters, numbers, and underscores")
-  .transform((s) => s.toLowerCase().trim());
-
-// Onboarding-only variant: spec calls for lowercase letters / digits / hyphens.
-// Kept distinct from usernameSchema so the existing settings page (which uses
-// underscores) continues to validate the same way it always has.
-export const onboardingUsernameSchema = z
-  .string()
-  .min(3)
-  .max(30)
   .transform((s) => s.toLowerCase().trim())
   .pipe(
     z
       .string()
-      .regex(/^[a-z0-9-]+$/, "Use only lowercase letters, numbers, and hyphens"),
+      .min(3, "Username must be at least 3 characters")
+      .max(30, "Username must be 30 characters or fewer")
+      .regex(/^[a-z0-9_-]+$/, "Username can only use letters, numbers, hyphens and underscores"),
   );
 
 export const onboardingDisplayNameSchema = z
@@ -146,6 +139,12 @@ export const tradeSchema = z.object({
   stop_loss: z.number().finite().nullable().optional(),
   take_profit: z.number().finite().nullable().optional(),
   lot_size: z.number().finite().nullable().optional(),
+  balance_at_open: z
+    .number()
+    .finite()
+    .positive("Enter a balance above 0, or leave it blank")
+    .nullable()
+    .optional(),
   session: z.string().max(40).nullable().optional(),
   emotions: z.string().max(40).nullable().optional(),
   strategy: z.string().max(80).nullable().optional(),

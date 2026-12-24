@@ -6,6 +6,7 @@ import type { TradeRow } from "@/lib/types";
 import type { TradeActionState } from "@/app/(app)/actions";
 import CompressedFileInput from "./CompressedFileInput";
 import { findInstrument, ALL_INSTRUMENTS } from "@/lib/pip-values";
+import { returnPctFrom } from "@/lib/return-pct";
 
 export type TradeFormAccount = {
   id: string;
@@ -20,9 +21,11 @@ type Props = {
   submitLabel: string;
   accounts: TradeFormAccount[];
   defaultAccountId: string;
+  /** New trades only: balance to pre-fill per account id. */
+  accountBalances?: Record<string, number>;
 };
 
-export default function TradeForm({ trade, existingChartUrl, action, submitLabel, accounts, defaultAccountId }: Props) {
+export default function TradeForm({ trade, existingChartUrl, action, submitLabel, accounts, defaultAccountId, accountBalances }: Props) {
   const [state, formAction, pending] = useActionState<TradeActionState, FormData>(action, {});
   const fe = state.fieldErrors ?? {};
 
@@ -49,6 +52,16 @@ export default function TradeForm({ trade, existingChartUrl, action, submitLabel
   const [lotSize, setLotSize] = useState(trade?.lot_size != null ? String(trade.lot_size) : "");
   const [pnl, setPnl] = useState(trade?.pnl != null ? String(trade.pnl) : "0");
   const [result, setResult] = useState<"WIN" | "LOSS" | "BE">(trade?.result ?? "WIN");
+
+  // Balance when the trade opened, used for return %. New trades follow the
+  // selected account's balance until the trader types their own; saved trades
+  // keep what was stored. Locked trades already have theirs, so it's hidden.
+  const coreLocked = eaLocked || trade?.core_fields_locked === true;
+  const [typedBalance, setTypedBalance] = useState<string | null>(
+    trade ? (trade.balance_at_open != null ? String(trade.balance_at_open) : "") : null,
+  );
+  const balance = typedBalance ?? String(accountBalances?.[accountId] ?? "");
+  const returnPct = returnPctFrom(parseFloat(pnl), parseFloat(balance));
 
   // Only recalculate after the user has interacted — prevents clobbering stored
   // values on edit forms, and avoids React strict-mode double-invocation issues.
@@ -266,6 +279,26 @@ export default function TradeForm({ trade, existingChartUrl, action, submitLabel
 
         <Field label="Take profit" name="take_profit" type="number" step="any" defaultValue={trade?.take_profit ?? ""} error={fe.take_profit} readOnly={eaLocked} />
       </div>
+
+      {coreLocked ? null : (
+        <label className="block text-sm">
+          <span className="mb-1 block text-muted">Account balance at open ($, optional)</span>
+          <input
+            name="balance_at_open"
+            type="number"
+            step="any"
+            min="0"
+            value={balance}
+            onChange={(e) => setTypedBalance(e.target.value)}
+            className={coreInputCls}
+          />
+          <span className="mt-1 block text-xs text-muted">
+            Used to work out return %:{" "}
+            <span className="text-white">{returnPct == null ? "—" : `${returnPct.toFixed(2)}%`}</span>
+          </span>
+          {fe.balance_at_open ? <span className="mt-1 block text-xs text-loss">{fe.balance_at_open}</span> : null}
+        </label>
+      )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Field label="Session" name="session" defaultValue={trade?.session ?? ""} placeholder="London / NY / Asia" />

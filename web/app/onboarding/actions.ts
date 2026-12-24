@@ -8,7 +8,7 @@ import { callerIp, checkAndLog } from "@/lib/abuse";
 import { safeDbError } from "@/lib/db-error";
 import {
   onboardingDisplayNameSchema,
-  onboardingUsernameSchema,
+  usernameSchema,
   journalMode,
   profileVisibility,
 } from "@/lib/schemas";
@@ -30,7 +30,7 @@ function randomSuffix(): string {
 export async function checkUsernameAvailableAction(
   raw: string,
 ): Promise<{ available: boolean; error?: string }> {
-  const parsed = onboardingUsernameSchema.safeParse(raw);
+  const parsed = usernameSchema.safeParse(raw);
   if (!parsed.success) {
     return { available: false, error: parsed.error.issues[0]?.message ?? "Invalid username" };
   }
@@ -77,7 +77,7 @@ export async function saveStep1Action(
 ): Promise<{ ok: true } | { error: string }> {
   const dn = onboardingDisplayNameSchema.safeParse(displayNameRaw);
   if (!dn.success) return { error: "Display name is required (max 80 chars)" };
-  const un = onboardingUsernameSchema.safeParse(usernameRaw);
+  const un = usernameSchema.safeParse(usernameRaw);
   if (!un.success) return { error: un.error.issues[0]?.message ?? "Invalid username" };
 
   const user = await requireUser();

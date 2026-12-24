@@ -8,7 +8,7 @@ export default function DiscoverPage() {
     <article>
       <GuideTitle>Discover</GuideTitle>
       <GuideLead>
-        Go to Discover, search by name or username, follow anyone with a
+        Go to Community, then Discover, search by name or username, follow anyone with a
         Community or Public profile. Private profiles never appear in
         search.
       </GuideLead>

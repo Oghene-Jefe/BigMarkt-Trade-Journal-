@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { supabaseServer } from "@/lib/supabase/server";
-import { PageHeader } from "@/components/ui";
+import { CommunityHeader } from "@/components/layout/SectionHeaders";
 import DiscoverSearch from "@/components/DiscoverSearch";
 
 export const dynamic = "force-dynamic";
@@ -19,10 +19,8 @@ export default async function DiscoverPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Discover"
-        description="Find traders by name or username and follow them."
-      />
+      <CommunityHeader />
+      <p className="text-sm text-muted">Find traders by name or username and follow them.</p>
       <DiscoverSearch currentUserId={user?.id ?? null} />
     </div>
   );

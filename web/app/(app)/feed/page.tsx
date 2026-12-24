@@ -1,4 +1,5 @@
-import { PageHeader, EmptyState, LinkButton } from "@/components/ui";
+import { EmptyState, LinkButton } from "@/components/ui";
+import { CommunityHeader } from "@/components/layout/SectionHeaders";
 import { getFollowingFeedAction, getFollowingOpenPositionsAction } from "@/lib/actions/feed";
 import TradeCard, { type CardTrade } from "@/components/TradeCard";
 
@@ -50,27 +51,16 @@ export default async function FeedPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Feed" description="Live and verified trades from traders you follow." />
-
-      <div className="flex gap-6 border-b border-white/10 text-sm">
-        <span className="-mb-px border-b-2 border-gold px-1 py-2 font-medium text-gold">
-          Following
-        </span>
-        <span
-          className="-mb-px cursor-not-allowed border-b-2 border-transparent px-1 py-2 text-muted"
-          title="Coming soon"
-        >
-          All Verified
-        </span>
-      </div>
+      <CommunityHeader />
+      <p className="text-sm text-muted">Live and verified trades from traders you follow.</p>
 
       {!hasAny ? (
         <EmptyState
           title="No trades yet"
           description="Follow traders to see their live and verified trades here."
           action={
-            <LinkButton href="/leaderboard" variant="secondary">
-              Browse leaderboard
+            <LinkButton href="/discover" variant="secondary">
+              Find traders
             </LinkButton>
           }
         />

@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { Plus, Calendar } from "lucide-react";
 import { supabaseServer } from "@/lib/supabase/server";
 import { getActiveAccount } from "@/lib/accounts";
 import JournalClient from "./JournalClient";
 import NewsFeed from "./NewsFeed";
 import type { TradeRow, NewsEvent } from "@/lib/types";
-import { PageHeader, LinkButton } from "@/components/ui";
+import { JournalHeader } from "@/components/layout/SectionHeaders";
 
 export const dynamic = "force-dynamic";
 
@@ -42,27 +41,10 @@ export default async function JournalPage({
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Journal"
-        action={
-          // "Imports" button hidden because the Bybit exchange feature
-          // it depends on isn't part of the current rollout (see
-          // DrawerNav comment). /journal/imports still works via
-          // direct URL. See INFRASTRUCTURE.md → Hidden features.
-          <div className="flex items-center gap-2">
-            <LinkButton
-              href="/journal/calendar"
-              variant="secondary"
-              icon={<Calendar size={14} aria-hidden />}
-            >
-              Calendar
-            </LinkButton>
-            <LinkButton href="/journal/new" icon={<Plus size={14} aria-hidden />}>
-              New trade
-            </LinkButton>
-          </div>
-        }
-      />
+      {/* /journal/imports and /exchanges (Bybit) aren't linked anywhere: that
+          feature isn't part of the current rollout. Direct URLs still work.
+          See INFRASTRUCTURE.md → Hidden features. */}
+      <JournalHeader />
 
       <div className="flex flex-wrap gap-2">
         {TABS.map((t) => {

@@ -11,7 +11,7 @@ export default function RiskCalculatorPage() {
 
       <GuideSteps
         items={[
-          <>Go to <strong>Risk Calc</strong></>,
+          <>Go to <strong>Me</strong>, then <strong>Risk calculator</strong></>,
           <>Enter account balance, risk %, instrument, entry price, stop price</>,
           <>Read off the calculated lot size, pip value, and max loss</>,
         ]}

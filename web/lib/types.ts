@@ -19,6 +19,7 @@ export type TradeRow = {
   stop_loss: number | null;
   take_profit: number | null;
   lot_size: number | null;
+  balance_at_open: number | null;
   session: string | null;
   emotions: string | null;
   strategy: string | null;

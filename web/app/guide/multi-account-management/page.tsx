@@ -21,7 +21,7 @@ export default function MultiAccountManagementPage() {
 
       <GuideSteps
         items={[
-          <>Go to <strong>Accounts</strong></>,
+          <>Go to <strong>Me</strong>, then <strong>My accounts</strong></>,
           <>Click <strong>Add Account</strong></>,
           <>Give it a label, choose account type: <strong>Live</strong>, <strong>Demo</strong>, or <strong>Prop Firm</strong></>,
           <>Save — switch between accounts from the account switcher on your Dashboard</>,

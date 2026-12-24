@@ -26,10 +26,12 @@ export const INSTRUMENTS: Record<string, Instrument[]> = {
   Metals: [
     {
       symbol: "XAU/USD",
-      pipValue: 1,
+      // Gold pip = $0.10 price move, $10 per pip per lot (same as the mobile
+      // app). factor × value stays 100, so money results are unchanged.
+      pipValue: 10,
       unit: "pips",
-      pipFactor: 100,
-      hint: "1 pip = $0.01 price move (2nd decimal). $4000→$4010 = 1000 pips. At 0.01 lot: 1 pip = $0.01.",
+      pipFactor: 10,
+      hint: "1 pip = $0.10 price move (1st decimal). $4000→$4010 = 100 pips. At 0.01 lot: 1 pip = $0.10.",
     },
     {
       symbol: "XAG/USD",

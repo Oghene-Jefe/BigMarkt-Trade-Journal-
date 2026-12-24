@@ -42,7 +42,11 @@ export async function updateProfileAction(_: ProfileActionState, fd: FormData): 
     starting_balance: Number.isFinite(startBal) ? startBal : null,
     auto_share_verified: fd.get("auto_share_verified") === "on",
   });
-  if (!parsed.success) return { error: "Check your inputs." };
+  if (!parsed.success) {
+    // Name the username problem; other fields are constrained by the form itself.
+    const username = parsed.error.issues.find((i) => i.path[0] === "username");
+    return { error: username?.message ?? "Check your inputs." };
+  }
 
   const { sb, user } = await requireUser();
   // Upsert because not every account has a profile row yet — accounts created
