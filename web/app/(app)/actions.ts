@@ -9,6 +9,7 @@ import { tradeSchema, tradeVisibility } from "@/lib/schemas";
 import { updateChallengeStreak } from "@/lib/challengeStreak";
 import { extForSniffedType, sniffImageType } from "@/lib/upload/imageSniff";
 import { safeDbError } from "@/lib/db-error";
+import { returnPctFrom } from "@/lib/return-pct";
 import { recomputeViolationsForTrade, type RecomputeTrade } from "@/lib/constitution/recompute";
 
 // Columns the constitution engine reads. Fetched after a manual write so the
@@ -67,6 +68,7 @@ function parseTradeForm(fd: FormData) {
     stop_loss: num("stop_loss"),
     take_profit: num("take_profit"),
     lot_size: num("lot_size"),
+    balance_at_open: num("balance_at_open"),
     session: str("session"),
     emotions: str("emotions"),
     strategy: str("strategy"),
@@ -155,7 +157,7 @@ export async function createTradeAction(_: TradeActionState, fd: FormData): Prom
     rr_ratio = parseFloat((reward / risk).toFixed(2));
   }
 
-  const insertRow = { ...parsed.data, rr_ratio, user_id: user.id, broker_account_id: brokerAccount.id, trade_visibility: parsed.data.visibility, source: 'manual', verified: false };
+  const insertRow = { ...parsed.data, rr_ratio, return_pct: returnPctFrom(parsed.data.pnl, parsed.data.balance_at_open), user_id: user.id, broker_account_id: brokerAccount.id, trade_visibility: parsed.data.visibility, source: 'manual', verified: false };
   const { data: inserted, error } = await sb.from("trades").insert(insertRow).select("id").single();
   if (error || !inserted) return { error: safeDbError(error, "Failed to save trade.", "trade_insert") };
 
@@ -234,7 +236,12 @@ export async function updateTradeAction(id: string, _: TradeActionState, fd: For
   const contextOnly = existingTrade.core_fields_locked || existingTrade.capture_source === "ea";
   const updateRow: Record<string, unknown> = contextOnly
     ? editableMetadata
-    : { ...parsed.data, rr_ratio, trade_visibility: parsed.data.visibility };
+    : {
+        ...parsed.data,
+        rr_ratio,
+        return_pct: returnPctFrom(parsed.data.pnl, parsed.data.balance_at_open),
+        trade_visibility: parsed.data.visibility,
+      };
 
   // Apply the (verified) account only for unlocked manual trades — the locked
   // path is metadata-only and EA trades skip account resolution entirely.

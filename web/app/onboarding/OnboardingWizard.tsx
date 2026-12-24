@@ -160,7 +160,7 @@ export default function OnboardingWizard(props: Props) {
                   }}
                   onBlur={onUsernameBlur}
                   className="w-full rounded-md border border-white/15 bg-panel px-3 py-3 text-base text-white outline-none focus:border-gold"
-                  placeholder="lowercase, numbers, hyphens"
+                  placeholder="letters, numbers, - or _"
                   autoCapitalize="none"
                   autoCorrect="off"
                 />

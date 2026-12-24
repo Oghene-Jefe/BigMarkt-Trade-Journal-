@@ -39,7 +39,7 @@ export default function ChatWidget({ userId, username }: ChatWidgetProps) {
         type="button"
         onClick={() => setIsOpen(true)}
         aria-label="Open support chat"
-        className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-gold shadow-xl shadow-black/40 transition hover:bg-gold/90"
+        className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-gold shadow-xl shadow-black/40 transition hover:bg-gold/90"
       >
         <MessageCircle size={24} className="text-black" aria-hidden />
         {unreadCount > 0 ? (
@@ -52,7 +52,7 @@ export default function ChatWidget({ userId, username }: ChatWidgetProps) {
   }
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex h-[480px] w-[min(320px,calc(100vw-24px))] flex-col overflow-hidden rounded-lg border border-gold/40 bg-bg shadow-xl shadow-black/50">
+    <div className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-50 flex h-[480px] w-[min(320px,calc(100vw-24px))] flex-col overflow-hidden rounded-lg border border-gold/40 bg-bg shadow-xl shadow-black/50">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-gold/20 bg-panel p-4">
         <div className="flex items-center gap-2">

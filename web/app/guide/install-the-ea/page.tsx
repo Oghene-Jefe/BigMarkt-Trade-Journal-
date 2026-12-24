@@ -27,7 +27,7 @@ export default function InstallTheEaPage() {
 
       <GuideH2>Step 1 — Download</GuideH2>
       <p className="text-sm text-white/80">
-        Go to <strong>EA Setup</strong> and click <strong>Download EA
+        Go to <strong>Me</strong>, then <strong>Connect MT5</strong>, and click <strong>Download EA
         (MT5)</strong>. No MetaEditor or coding needed — this is a
         ready-to-use file.
       </p>
@@ -51,7 +51,7 @@ export default function InstallTheEaPage() {
 
       <GuideH2>Step 3 — Enter your credentials</GuideH2>
       <p className="text-sm text-white/80">
-        Back in <strong>EA Setup</strong>, generate a connection token. Copy
+        Back in <strong>Connect MT5</strong>, generate a connection token. Copy
         all 3 values shown into the EA&apos;s input fields when you attach
         it to a chart.
       </p>

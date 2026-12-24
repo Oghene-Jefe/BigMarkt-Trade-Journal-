@@ -21,7 +21,7 @@ export default function BrokerCompatibilityPage() {
 
       <GuideSteps
         items={[
-          <>Go to <strong>Broker Guide</strong></>,
+          <>Go to <strong>Me</strong>, then <strong>Supported brokers</strong></>,
           <>Filter by category (Forex, Crypto, Futures, Stocks, Prop Firm) or status</>,
           <>Check each broker&apos;s status</>,
         ]}

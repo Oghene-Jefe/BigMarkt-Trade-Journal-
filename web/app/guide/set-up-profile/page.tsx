@@ -20,7 +20,7 @@ export default function SetUpProfilePage() {
 
       <GuideSteps
         items={[
-          <>Go to <strong>Profile</strong></>,
+          <>Go to <strong>Me</strong>, then <strong>Edit profile</strong></>,
           <>Set your <strong>display name</strong> and <strong>username</strong></>,
           <>Upload an <strong>avatar</strong> (optional — compressed automatically)</>,
           <>Enter your <strong>starting balance</strong></>,

@@ -13,7 +13,7 @@ export default function ChallengesPage() {
 
       <GuideSteps
         items={[
-          <>Go to <strong>Challenges</strong></>,
+          <>Go to <strong>Me</strong>, then <strong>Challenges</strong></>,
           <>Click <strong>New Challenge</strong>, set a goal type, target, and date range</>,
           <>Track progress from the Challenges page — active challenges show current streak; finished ones show pass/fail</>,
         ]}

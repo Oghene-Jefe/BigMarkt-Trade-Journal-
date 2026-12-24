@@ -2,64 +2,39 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, BookOpen, Trophy, Cpu, User } from "lucide-react";
-import type { Route } from "next";
+import { Home, BookOpen, Users, User, type LucideIcon } from "lucide-react";
+import { MAIN_NAV, activeNavKey, type NavKey } from "@/lib/nav";
 
-type NavTab = {
-  href: Route;
-  label: string;
-  icon: React.ReactNode;
+const ICONS: Record<NavKey, LucideIcon> = {
+  home: Home,
+  journal: BookOpen,
+  community: Users,
+  me: User,
 };
 
-const TABS: NavTab[] = [
-  {
-    href: "/dashboard",
-    label: "Dashboard",
-    icon: <LayoutDashboard size={20} aria-hidden />,
-  },
-  {
-    href: "/journal",
-    label: "Journal",
-    icon: <BookOpen size={20} aria-hidden />,
-  },
-  {
-    href: "/leaderboard",
-    label: "Leaderboard",
-    icon: <Trophy size={20} aria-hidden />,
-  },
-  {
-    href: "/ea-setup",
-    label: "EA Setup",
-    icon: <Cpu size={20} aria-hidden />,
-  },
-  {
-    href: "/profile",
-    label: "Profile",
-    icon: <User size={20} aria-hidden />,
-  },
-];
-
 export default function MobileNav() {
-  const pathname = usePathname();
-
-  const isActive = (href: string) =>
-    pathname === href || pathname.startsWith(href + "/");
+  const active = activeNavKey(usePathname());
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/10 bg-panel md:hidden">
+    <nav
+      aria-label="Main"
+      className="fixed bottom-0 left-0 right-0 z-40 border-t border-white/10 bg-panel pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
       <ul className="flex items-stretch">
-        {TABS.map((tab) => {
-          const active = isActive(tab.href);
+        {MAIN_NAV.map((item) => {
+          const Icon = ICONS[item.key];
+          const isActive = item.key === active;
           return (
-            <li key={tab.href} className="flex-1">
+            <li key={item.key} className="flex-1">
               <Link
-                href={tab.href}
-                className={`flex flex-col items-center justify-center gap-1 py-2 px-1 text-[10px] font-medium transition-colors ${
-                  active ? "text-gold" : "text-muted hover:text-white"
+                href={item.href}
+                aria-current={isActive ? "page" : undefined}
+                className={`flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 text-xs font-medium transition-colors ${
+                  isActive ? "text-gold" : "text-muted hover:text-white"
                 }`}
               >
-                <span className={active ? "text-gold" : ""}>{tab.icon}</span>
-                <span>{tab.label}</span>
+                <Icon size={20} aria-hidden />
+                <span>{item.label}</span>
               </Link>
             </li>
           );

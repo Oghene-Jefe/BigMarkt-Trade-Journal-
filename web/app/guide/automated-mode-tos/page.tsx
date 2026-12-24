@@ -19,7 +19,7 @@ export default function AutomatedModeTosPage() {
 
       <GuideSteps
         items={[
-          <>Go to <strong>Profile</strong></>,
+          <>Go to <strong>Me</strong>, then <strong>Edit profile</strong></>,
           <>Change <strong>Journal Mode</strong> to <strong>Automated</strong></>,
           <>A confirmation dialog explains what the EA does and doesn&apos;t do</>,
           <>Accept to proceed</>,

@@ -20,7 +20,7 @@ export default function TradingConstitutionPage() {
 
       <GuideSteps
         items={[
-          <>Go to <strong>Constitution</strong></>,
+          <>Go to <strong>Me</strong>, then <strong>Trading rules</strong></>,
           <>Set any combination of rules (see table below)</>,
           <>Choose adherence visibility — private by default</>,
           <>Save</>,

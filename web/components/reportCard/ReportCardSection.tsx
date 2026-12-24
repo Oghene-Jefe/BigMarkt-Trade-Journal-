@@ -90,7 +90,10 @@ export default function ReportCardSection({ trades, username }: ReportCardSectio
         </div>
       ) : null}
 
-      <div className="flex justify-center">
+      {/* The cards keep a fixed minimum width so exported images look the same
+          everywhere; on phones they scroll here instead of widening the page. */}
+      <div className="overflow-x-auto">
+        <div className="mx-auto w-fit">
         {tab === "week" ? (
           <WeeklyReportCard ref={weeklyRef} trades={trades} username={username} />
         ) : (
@@ -102,6 +105,7 @@ export default function ReportCardSection({ trades, username }: ReportCardSectio
             month={month}
           />
         )}
+        </div>
       </div>
 
       {tab === "week" ? (

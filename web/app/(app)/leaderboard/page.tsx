@@ -4,7 +4,8 @@ import type { Metadata } from "next";
 import { Info } from "lucide-react";
 import { supabaseServer } from "@/lib/supabase/server";
 import { signAvatars } from "@/lib/storage";
-import { PageHeader, EmptyState, Avatar } from "@/components/ui";
+import { EmptyState, Avatar } from "@/components/ui";
+import { CommunityHeader } from "@/components/layout/SectionHeaders";
 import type { ScoreTier, Subscription } from "@/lib/types";
 import FollowButton from "@/components/FollowButton";
 
@@ -119,7 +120,7 @@ export default async function LeaderboardPage({
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Leaderboard" />
+      <CommunityHeader />
 
       <div className="flex gap-6 border-b border-white/10 text-sm">
         {VALID_TABS.map((t) => {
