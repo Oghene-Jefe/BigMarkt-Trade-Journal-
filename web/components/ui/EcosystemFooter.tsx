@@ -15,6 +15,7 @@ const LINKS: Link[] = [
   { href: "https://bigmarkt.co", label: "Protocol", external: true },
   { href: "/dashboard", label: "Journal" },
   { href: "/guide", label: "Guide" },
+  { href: "/download", label: "Mobile app" },
   { href: "https://club.bigmarkt.co", label: "Campus Club", external: true },
   { href: "https://fts.bigmarkt.co", label: "Academy", external: true },
   { href: "/privacy", label: "Privacy Policy" },

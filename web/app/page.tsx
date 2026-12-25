@@ -58,6 +58,9 @@ export default async function Home() {
           Log in
         </Link>
       </div>
+      <Link href="/download" className="mt-6 text-sm text-gold hover:underline">
+        Get the mobile app
+      </Link>
       <a
         href="https://bigmarkt.co"
         target="_blank"
