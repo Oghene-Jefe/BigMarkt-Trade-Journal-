@@ -17,7 +17,7 @@ export default function DashboardTourPage() {
       <GuideTable
         headers={["Area", "What it shows"]}
         rows={[
-          ["Activation panel", "Prompts to finish setup (connect EA, log first trade) if you haven't yet"],
+          ["Next step", "A shortcut to add your first trade. It disappears once you have one"],
           ["Stats row", "Win rate, total P&L, best pair, average RR"],
           ["Account switcher", "Switch between connected broker accounts, if you have more than one"],
           ["Open positions", "Live open trades on your connected account(s)"],

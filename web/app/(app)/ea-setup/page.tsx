@@ -141,9 +141,17 @@ export default async function EaSetupPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="EA setup"
-        description="Install the BigMarkt read-only EA on MT5 and stream every fill into your journal. Four steps, about five minutes."
+        title="Connect MT5"
+        description="Optional. Records your MT5 trades automatically using a small read-only add-on (an EA). You need MT5 on a computer. It doesn't work with the MT5 phone app."
       />
+
+      <p className="text-sm text-muted">
+        No computer, or want to start now?{" "}
+        <a href="/journal/new" className="text-gold hover:underline">
+          Add a trade yourself
+        </a>
+        .
+      </p>
 
       <EaSetupWizard
         tokens={activeTokens}
@@ -157,16 +165,16 @@ export default async function EaSetupPage() {
         <h2 className="text-base font-medium text-white">FAQ</h2>
         <div className="mt-3 space-y-2">
           <Faq q="Which brokers are supported?">
-            BigMarkt EA works with any MT4/MT5 broker. Check our{" "}
+            The EA works with brokers that offer MT5 and allow EAs. MT4 is not supported yet. Check our{" "}
             <a href="/brokers" className="text-gold underline hover:text-white">
               recommended brokers
             </a>{" "}
             list for verified options.
           </Faq>
           <Faq q="Why are my trades not appearing?">
-            Ensure the EA is enabled and AutoTrading is turned on in MetaTrader.
+            Make sure MT5 is open, the EA is on a chart and AutoTrading is on.
             Check that your token is entered correctly in the EA settings, and
-            that the WebRequest URL allow-list includes{" "}
+            that Tools → Options → Expert Advisors allows WebRequest for{" "}
             <Mono>https://journal.bigmarkt.co</Mono>.
           </Faq>
           <Faq q="Can I use the EA on multiple accounts?">

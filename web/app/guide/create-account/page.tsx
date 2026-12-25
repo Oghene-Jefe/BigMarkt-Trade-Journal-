@@ -35,7 +35,7 @@ export default function CreateAccountPage() {
         through that link so they get credit.
       </GuideCallout>
 
-      <GuideNext href="/guide/onboarding" label="Complete Onboarding" />
+      <GuideNext href="/guide/onboarding" label="First-Time Setup" />
     </article>
   );
 }

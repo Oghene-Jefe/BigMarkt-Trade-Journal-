@@ -39,6 +39,7 @@ export default function InstallTheEaPage() {
           <>Navigate to <strong>MQL5 &rarr; Experts</strong></>,
           <>Drag the downloaded <code>.ex5</code> file into that folder</>,
           <>Restart MT5, or press <strong>F5</strong> to refresh the Navigator panel</>,
+          <>Click <strong>Tools &rarr; Options &rarr; Expert Advisors</strong>, tick <strong>Allow WebRequest for listed URL</strong>, add <code>https://journal.bigmarkt.co</code> and click OK. Without this, no trades reach your journal</>,
           <>Find <strong>BigMarkt EA</strong> under Expert Advisors in the Navigator</>,
         ]}
       />
@@ -51,9 +52,9 @@ export default function InstallTheEaPage() {
 
       <GuideH2>Step 3 — Enter your credentials</GuideH2>
       <p className="text-sm text-white/80">
-        Back in <strong>Connect MT5</strong>, generate a connection token. Copy
-        all 3 values shown into the EA&apos;s input fields when you attach
-        it to a chart.
+        Back in <strong>Connect MT5</strong>, click <strong>Create my codes</strong>. Drag the EA
+        onto any chart, open its Inputs tab and paste each of the 3 codes into
+        the box with the same name.
       </p>
 
       <GuideCallout tone="warning">
@@ -63,11 +64,10 @@ export default function InstallTheEaPage() {
 
       <GuideH2>Step 4 — Confirm connection</GuideH2>
       <p className="text-sm text-white/80">
-        Place a trade on your connected account (or wait for your next
-        one). EA Setup shows a live status: &quot;Waiting for first
-        trade...&quot; means installed but nothing captured yet;
-        &quot;EA connected — trades are flowing&quot; means you&apos;re
-        done. Click Test connection anytime to re-check.
+        The EA sends your closed trades from the last 90 days when it starts.
+        If you have none, wait for your next trade. &quot;Waiting for
+        MT5&quot; means nothing has arrived yet; &quot;Connected&quot; means
+        you&apos;re done. Click Test connection anytime to re-check.
       </p>
 
       <GuideRelated

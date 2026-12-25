@@ -11,6 +11,9 @@ const EA_VERSION = "2.7.1";
 const EA_EX5_PATH = `/downloads/BigMarkt_EA_v${EA_VERSION}.ex5`;
 const EA_MQL_PATH = `/downloads/BigMarkt_EA_v${EA_VERSION}.mq5`;
 
+// The EA posts trades here, and MT5 blocks any address the user hasn't allowed.
+const EA_ALLOWED_URL = "https://journal.bigmarkt.co";
+
 // ─── Step indicator ──────────────────────────────────────────────────────────
 
 function StepIndicator({ current, total, completed }: { current: number; total: number; completed: Set<number> }) {
@@ -143,6 +146,10 @@ function StepInstall() {
           <>Navigate to <Mono>MQL5 → Experts</Mono></>,
           <>Drag and drop <Mono>{`BigMarkt_EA_v${EA_VERSION}.ex5`}</Mono> into that folder</>,
           <>Restart MT5 or press <Mono>F5</Mono> to refresh the Navigator panel</>,
+          <>
+            Click <em>Tools → Options → Expert Advisors</em>, tick{" "}
+            <em>Allow WebRequest for listed URL</em>, add <Mono>{EA_ALLOWED_URL}</Mono> to the list and click OK
+          </>,
           <>Find <Mono>BigMarkt EA</Mono> under <em>Expert Advisors</em> in the Navigator</>,
         ].map((step, i) => (
           <li key={i} className="flex gap-3">
@@ -153,6 +160,10 @@ function StepInstall() {
           </li>
         ))}
       </ol>
+      <WarningBox>
+        Don&apos;t skip the <strong>Allow WebRequest</strong> step. Without it, MT5 blocks the EA and no trades reach
+        your journal.
+      </WarningBox>
       <TipBox>
         Make sure <strong>AutoTrading</strong> is enabled in MT5 (green play button in toolbar)
       </TipBox>
@@ -170,7 +181,8 @@ function StepConfigure({
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted">
-        Copy all 3 values from below into the EA input fields when attaching it to a chart.
+        Create your 3 codes below. Then drag the EA from the Navigator onto any chart, open its{" "}
+        <em>Inputs</em> tab and paste each code into the box with the same name.
       </p>
       {EaTokenManagerComponent}
       <WarningBox>
@@ -220,16 +232,16 @@ function StepVerify({
           <div>
             {connected ? (
               <p className="text-sm font-medium text-win">
-                EA connected — trades are flowing
+                Connected. Trades are reaching your journal.
               </p>
             ) : (
               <p className="text-sm font-medium text-gold">
-                Waiting for first trade...
+                Waiting for MT5
               </p>
             )}
             {!connected && (
               <p className="mt-0.5 text-xs text-gold/70">
-                Place a trade on your connected account to verify
+                Closed trades from the last 90 days are sent when the EA starts. If you have none, this changes after your next trade.
               </p>
             )}
             {lastChecked && (
@@ -257,7 +269,7 @@ type Props = {
   brokerAccounts: BrokerAccountOption[];
 };
 
-type EaStatusResult = { connected: boolean; trade_count: number; last_trade_at: string | null } | null;
+type EaStatusResult = { connected: boolean; last_received_at: string | null } | null;
 
 const STEPS = [
   { title: "Download the EA" },

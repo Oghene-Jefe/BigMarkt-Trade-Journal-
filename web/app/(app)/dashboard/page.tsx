@@ -1,15 +1,14 @@
 import Link from "next/link";
-import { Bot, PenLine, CircleDashed, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { supabaseServer } from "@/lib/supabase/server";
 import type { TradeRow } from "@/lib/types";
 import { fmtMoney, fmtDate, fmtPct } from "@/lib/format";
 import { getMonthPulse } from "@/lib/heatmap";
 import { getActiveAccount } from "@/lib/accounts";
 import { computeAdherence } from "@/lib/constitution/adherence";
-import { PageHeader, MetricCard, Section, StatusPill } from "@/components/ui";
-import { buildActivationSummary } from "@/lib/activation";
-import Banners from "./Banners";
-import ActivationPanel from "./ActivationPanel";
+import { PageHeader, MetricCard, Section } from "@/components/ui";
+import { getNextStep } from "@/lib/activation";
+import NextStepCard from "./NextStepCard";
 import OpenPositionsPanel from "@/components/dashboard/OpenPositionsPanel";
 import LiveFollowingStrip from "@/components/dashboard/LiveFollowingStrip";
 import { getFollowingOpenPositionsAction } from "@/lib/actions/feed";
@@ -31,26 +30,13 @@ export default async function DashboardPage() {
   const [
     { data: tradesData },
     { data: profileData },
-    { count: brokerAccountCountRaw },
-    { count: eaTokenCountRaw },
     followingOpenPositions,
   ] = await Promise.all([
     sb.from("trades").select("*").order("created_at", { ascending: false }),
     sb.from("profiles").select("*").eq("id", user!.id).maybeSingle(),
-    sb
-      .from("broker_accounts")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user!.id),
-    sb
-      .from("ea_tokens")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user!.id)
-      .is("revoked_at", null),
     getFollowingOpenPositionsAction(),
   ]);
 
-  const brokerAccountCount = brokerAccountCountRaw ?? 0;
-  const eaTokenCount = eaTokenCountRaw ?? 0;
   const allTrades = (tradesData ?? []) as TradeRow[];
 
   // Scope all dashboard data to the active account.
@@ -97,19 +83,9 @@ export default async function DashboardPage() {
     }
   }
   const startBal = acctStartBal ?? profileData?.starting_balance ?? null;
-  const journalMode = (profileData?.journal_mode ?? null) as
-    | "automated"
-    | "manual"
-    | null;
-
-  const activationSummary = buildActivationSummary({
-    displayName: profileData?.display_name ?? null,
-    username: profileData?.username ?? null,
-    journalMode,
-    visibility: profileData?.visibility ?? null,
+  const nextStep = getNextStep({
     tradeCount: allTrades.length,
-    brokerAccountCount,
-    eaTokenCount,
+    journalMode: profileData?.journal_mode ?? null,
   });
 
   const wins = closedTrades.filter((t) => t.result === "WIN").length;
@@ -161,30 +137,13 @@ export default async function DashboardPage() {
     <div className="space-y-6">
       <PageHeader title="Dashboard" />
 
-      <ActivationPanel summary={activationSummary} />
+      {nextStep ? <NextStepCard step={nextStep} /> : null}
 
-      {activationSummary.nextStep === null ? (
-        <Banners
-          journalMode={journalMode}
-          brokerAccountCount={brokerAccountCount}
-          tradeCount={allTrades.length}
-        />
+      {adherencePct != null ? (
+        <Link href="/constitution" className="block text-xs text-muted hover:text-white">
+          Rule adherence <span className="font-medium text-white">{adherencePct}%</span>
+        </Link>
       ) : null}
-
-      <div className="flex flex-wrap items-center gap-3 text-xs">
-        <span className="text-muted">Journal mode</span>
-        <ModePill mode={journalMode} />
-        <Link href="/profile" className="text-muted hover:text-white">
-          Change in settings
-        </Link>
-        <span className="text-white/20">·</span>
-        <Link href="/constitution" className="text-muted hover:text-white">
-          Rule adherence{" "}
-          <span className="font-medium text-white">
-            {adherencePct == null ? "—" : `${adherencePct}%`}
-          </span>
-        </Link>
-      </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <MetricCard label="Total trades" value={String(closedTrades.length)} />
@@ -229,12 +188,7 @@ export default async function DashboardPage() {
         }
       >
         {recent.length === 0 ? (
-          <p className="text-sm text-muted">
-            No trades yet.{" "}
-            <Link href="/journal/new" className="text-gold">
-              Log your first.
-            </Link>
-          </p>
+          <p className="text-sm text-muted">No trades yet.</p>
         ) : (
           <ul className="divide-y divide-white/5 text-sm">
             {recent.map((t) => (
@@ -263,27 +217,5 @@ export default async function DashboardPage() {
         )}
       </Section>
     </div>
-  );
-}
-
-function ModePill({ mode }: { mode: "automated" | "manual" | null }) {
-  if (mode === "automated") {
-    return (
-      <StatusPill tone="ok" icon={<Bot size={12} aria-hidden />}>
-        Automated
-      </StatusPill>
-    );
-  }
-  if (mode === "manual") {
-    return (
-      <StatusPill tone="warn" icon={<PenLine size={12} aria-hidden />}>
-        Manual
-      </StatusPill>
-    );
-  }
-  return (
-    <StatusPill tone="neutral" icon={<CircleDashed size={12} aria-hidden />}>
-      Not set
-    </StatusPill>
   );
 }
