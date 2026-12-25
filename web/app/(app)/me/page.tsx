@@ -114,7 +114,7 @@ export default async function MePage() {
           href="/ea-setup"
           Icon={Plug}
           label="Connect MT5"
-          hint="Record trades automatically (EA setup)"
+          hint="Optional: record trades automatically. Needs a computer"
         />
         <Row href="/brokers" Icon={Building2} label="Supported brokers" hint="Check if yours works" />
       </Group>

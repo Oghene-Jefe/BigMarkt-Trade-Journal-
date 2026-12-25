@@ -16,9 +16,12 @@ export default function CaptureTroubleshootingPage() {
 
       <GuideH2>&quot;EA installed but no trades appearing&quot;</GuideH2>
       <p className="text-sm text-white/80">
-        Confirm AutoTrading is enabled in MT5 (toolbar button must be
-        green). Check EA Setup — is it still showing &quot;Waiting for
-        first trade&quot;? That&apos;s normal until your next trade. The EA
+        First, check that MT5 allows the EA to reach your journal: open Tools
+        &rarr; Options &rarr; Expert Advisors, tick Allow WebRequest for
+        listed URL and add https://journal.bigmarkt.co. Then confirm
+        AutoTrading is enabled (the toolbar button must be green). If Connect
+        MT5 still shows &quot;Waiting for MT5&quot; and you have no recent
+        closed trades, that&apos;s normal until your next trade. The EA
         only captures while MT5 is open and connected — if your terminal
         was closed when a trade opened or closed, that event is missed.
       </p>

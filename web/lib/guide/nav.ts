@@ -6,7 +6,7 @@ export const GUIDE_NAV: GuideGroup[] = [
     label: "Getting Started",
     items: [
       { href: "/guide/create-account", label: "Create Your Account" },
-      { href: "/guide/onboarding", label: "Onboarding" },
+      { href: "/guide/onboarding", label: "First-Time Setup" },
       { href: "/guide/dashboard-tour", label: "Dashboard Tour" },
       { href: "/guide/set-up-profile", label: "Set Up Your Profile" },
     ],

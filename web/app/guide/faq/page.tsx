@@ -25,12 +25,12 @@ export default function FaqPage() {
       <GuideLead>Common questions, grouped by topic.</GuideLead>
 
       <GuideH2>Account & Setup</GuideH2>
-      <QA q="I skipped part of onboarding — where do I finish it?" a="Everything from the wizard (display name, username, journal mode, visibility) lives in Profile. Nothing is lost by skipping." />
+      <QA q="Where do I change what I entered during setup?" a="Your name, username and who can see your profile are all in Me, then Edit profile." />
       <QA q="Can I change my username later?" a="Yes, from Profile — as long as the new one is available. Note this changes your public profile URL." />
-      <QA q="Can I use BigMarkt without connecting a broker?" a="Yes — Manual journal mode requires no broker connection at all. You can switch to Automated anytime." />
+      <QA q="Can I use BigMarkt without connecting a broker?" a="Yes. Most people add their trades themselves, with no broker connection. Connecting MT5 is optional." />
 
       <GuideH2>Verified Auto-Capture</GuideH2>
-      <QA q="I installed the EA but no trades are showing up. What's wrong?" a="Check that AutoTrading is enabled in MT5 and that MT5 is actually open and connected to your broker. The EA only captures while the terminal is running." />
+      <QA q="I installed the EA but no trades are showing up. What's wrong?" a="Check that MT5 allows WebRequest for https://journal.bigmarkt.co (Tools, Options, Expert Advisors), that AutoTrading is enabled, and that MT5 is actually open and connected to your broker. The EA only captures while the terminal is running." />
       <QA q="Why can't I edit the entry price on an auto-verified trade?" a="Core fields lock once the EA captures them — that's what makes a trade verified rather than self-reported. You can still add Trade Thesis, notes, tags, and grade." />
       <QA q="A trade shows up with no exit price / blank result. Why?" a="This happens when MT5 was closed at the exact moment a position closed. These trades are automatically kept private so they never show incomplete publicly." />
       <QA q="Can I connect a prop firm account?" a="Yes, but it's automatically locked to journal-only mode — nothing about copy or signal features will ever activate on it." />

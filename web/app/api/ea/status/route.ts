@@ -4,26 +4,26 @@ import { supabaseServer } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
+// "Connected" means the newest active set of codes has delivered a trade at
+// least once. It used to mean "a trade in the last 24 hours", which made a
+// quiet weekend look like a broken connection.
 export async function GET() {
   const user = await requireUser();
   const sb = await supabaseServer();
 
   const { data, error } = await sb
-    .from("trades")
-    .select("id, created_at")
+    .from("ea_tokens")
+    .select("last_used_at")
     .eq("user_id", user.id)
-    .eq("capture_source", "ea")
-    .gte("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
+    .is("revoked_at", null)
     .order("created_at", { ascending: false })
-    .limit(1);
+    .limit(1)
+    .maybeSingle();
 
   if (error) {
-    return NextResponse.json({ error: "Failed to query trades" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to check the connection" }, { status: 500 });
   }
 
-  const trade_count = data?.length ?? 0;
-  const connected = trade_count > 0;
-  const last_trade_at = data?.[0]?.created_at ?? null;
-
-  return NextResponse.json({ connected, trade_count, last_trade_at });
+  const last_received_at = (data?.last_used_at as string | null | undefined) ?? null;
+  return NextResponse.json({ connected: last_received_at !== null, last_received_at });
 }

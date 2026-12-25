@@ -37,33 +37,20 @@ function formatDate(value: string | null): string {
   });
 }
 
-function formatUptime(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  return `${h}h ${m}m`;
-}
-
 function WsStatusCard({ status }: { status: WsStatus | null }) {
-  let tone: "ok" | "warn" | "error" = "error";
-  let title = "WebSocket server — offline";
-  let body = "Start the WebSocket server locally with npm run dev.";
+  // Live status is a bonus. Without it, trades are still recorded.
+  if (!status) return null;
 
-  if (status) {
-    if (status.connected_clients === 0) {
-      tone = "warn";
-      title = "WebSocket server — online, no EA connected";
-      body = "Server is running. Connect your MT4/MT5 EA to begin receiving trades.";
-    } else {
-      tone = "ok";
-      title = `WebSocket server — online · ${status.connected_clients} EA connected`;
-      body = "Receiving trade events in real time.";
-    }
-  }
+  const active = status.connected_clients > 0;
+  const tone = active ? "ok" : "warn";
+  const title = active ? `${status.connected_clients} EA connected` : "No EA connected yet";
+  const body = active
+    ? "Receiving trade events in real time."
+    : "Finish the steps to start receiving trades.";
 
   const borderByTone = {
     ok: "border-emerald-500/40 bg-emerald-500/10",
     warn: "border-amber-500/40 bg-amber-500/10",
-    error: "border-rose-500/40 bg-rose-500/10",
   } as const;
 
   return (
@@ -72,7 +59,7 @@ function WsStatusCard({ status }: { status: WsStatus | null }) {
         <StatusPill tone={tone}>{title}</StatusPill>
       </div>
       <p className="mt-2 text-xs text-white/70">{body}</p>
-      {status && status.connected_clients > 0 ? (
+      {active ? (
         <ul className="mt-3 space-y-1">
           {status.connections.map((c) => {
             const secs = Math.round(c.last_ping_ms_ago / 1000);
@@ -97,11 +84,6 @@ function WsStatusCard({ status }: { status: WsStatus | null }) {
             );
           })}
         </ul>
-      ) : null}
-      {status ? (
-        <p className="mt-2 text-[11px] text-muted">
-          Uptime: {formatUptime(status.server_uptime_seconds)}
-        </p>
       ) : null}
     </div>
   );
@@ -186,7 +168,7 @@ export default function EaTokenManager({
 
   function onGenerate() {
     if (!accountId) {
-      setError("Select an account before generating a token.");
+      setError("Choose an account first.");
       return;
     }
     setError(null);
@@ -233,14 +215,11 @@ export default function EaTokenManager({
       {freshToken ? (
         <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-4">
           <p className="text-xs font-semibold text-emerald-300">
-            New token — copy ALL THREE values now
+            Copy all 3 codes now
           </p>
           <p className="mt-1 text-[11px] text-emerald-200/80">
-            This is the only time these values will be shown. The MT5 EA needs
-            all three: the token UUID is bound into every signed payload, the
-            bearer token authenticates the request, and the signing secret
-            signs each trade payload (v2 replay protection). If you lose any
-            of them, you'll have to generate a new token.
+            They are shown only once. Paste each one into the EA box with the
+            same name. If you lose one, create a new set.
           </p>
 
           <div className="mt-3">
@@ -341,7 +320,7 @@ export default function EaTokenManager({
         </p>
       ) : !hasAccounts ? (
         <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-          <p>Every token must be bound to a broker account.</p>
+          <p>Your codes need to belong to a trading account.</p>
           <Link href="/accounts" className="mt-1 inline-block font-medium text-gold underline hover:text-white">
             Add an account first
           </Link>
@@ -382,7 +361,7 @@ export default function EaTokenManager({
             disabled={pending || !accountId}
             className="inline-flex h-10 items-center rounded-md bg-gold px-4 text-sm font-medium text-black hover:bg-gold/90 disabled:opacity-50"
           >
-            {pending ? "Generating…" : "Generate token"}
+            {pending ? "Creating…" : "Create my codes"}
           </button>
         </div>
       )}
@@ -390,7 +369,7 @@ export default function EaTokenManager({
       {error ? <p className="text-xs text-rose-300">{error}</p> : null}
 
       {tokens.length === 0 ? (
-        <p className="text-xs text-muted">No active tokens yet.</p>
+        <p className="text-xs text-muted">No codes yet.</p>
       ) : (
         <ul className="space-y-2">
           {tokens.map((t) => {
