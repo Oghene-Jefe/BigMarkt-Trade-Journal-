@@ -555,12 +555,15 @@ Branches: 8 unmerged `automation/documentation-sync*` + `codex/documentation-syn
 - Web privacy rules carry over unchanged: never show raw `pnl` on public/social surfaces (use return_pct / rr_ratio); the service-role key never ships in the app.
 
 ### Mobile progress — 2026-12-24
-- **Aligned with the simplified web (mobile PR #3, branch `feat/align-with-web`, not merged or released).** Pairs with web PR #17; web #16 (four-item menu) is already live.
+- **Aligned with the simplified web (mobile PR #3, merged to mobile main as dd462d3).** Pairs with web PRs #16 (four-item menu) and #17 (simple form and journal), both live.
   - Trade form: pair, buy/sell, result and amount first; prices and notes fold away. A loss needs no minus sign. Buy/sell and result have no default (a rushed save used to record a $0 win).
   - Journal filters: All / Automatic / Manual, shown only when both kinds exist (replaces All / Cloud / EA / Manual). Simpler cards on Journal and Home.
   - Usernames: hyphens accepted in Edit profile, like web.
   - Gold pip size now matches on web and mobile.
-- Tested in the browser build at phone size with a local stand-in database. Still to do: a real-phone and tablet check, then release with `eas update` once web #17 is live.
+- Tested in the browser build at phone size with a local stand-in database. Tablet layout and chart upload were also checked that way. **Still to do: a real-phone check.**
+- **First over-the-air update published** to the production channel (group 5790d06f-15e3-498b-9ee3-96a4c3103b88, Android, runtime 4ef4b79). It reaches live-test build 10 and later; builds 1-9 must install the new APK.
+- **Public Android download live.** Web `/download` (web PR #18) serves `bigmarkt.apk` from the web repo's latest GitHub release; first release `android-v1.0.0-11` (EAS live-test build 11). To ship a new APK: build `live-test`, attach it as `bigmarkt.apk` to a new release marked latest; no web change. EAS's own download links expire after two weeks. Any other release marked latest in that repo would break the button.
+- iPhone: no app yet (needs an Apple developer account); `/download` explains Add to Home Screen.
 - Known differences left as they are: web Stats has an "All accounts" option and the app shows the selected account only (owner decision 2026-09-15); the app can delete EA trades and the web screens don't offer it.
 
 ## Hard Rules
