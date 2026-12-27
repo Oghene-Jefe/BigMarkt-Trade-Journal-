@@ -17,8 +17,8 @@ export default async function AdminBroadcastPage() {
       <div className="flex items-start gap-3 rounded-lg border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-300">
         <AlertTriangle size={16} aria-hidden className="mt-0.5 shrink-0" />
         <p>
-          This will send a notification to ALL users. Use carefully — there is
-          no recall.
+          Send it to yourself first, then to all users. Messages can&apos;t be
+          recalled. They appear in Notifications on the website and in the app.
         </p>
       </div>
 

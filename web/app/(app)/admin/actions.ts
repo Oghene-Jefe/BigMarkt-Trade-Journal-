@@ -6,6 +6,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isAdmin, requireAdminForAction } from "@/lib/admin";
 import { safeDbError } from "@/lib/db-error";
+import { announcementBody, sendAnnouncement } from "@/lib/broadcast";
 
 const idSchema = z.object({ id: z.string().uuid() });
 
@@ -340,6 +341,7 @@ const broadcastSchema = z.object({
       (v) => !v || /^https:\/\//i.test(v),
       { message: "Link must start with https://" },
     ),
+  target: z.enum(["me", "all", "specific"]),
   target_user_id: z.string().uuid().optional().or(z.literal("")),
 });
 
@@ -352,41 +354,35 @@ export async function broadcastNotificationAction(
     title: fd.get("title"),
     body: fd.get("body"),
     action_url: fd.get("action_url") ?? "",
+    target: fd.get("target"),
     target_user_id: fd.get("target_user_id") ?? "",
   });
-  if (!parsed.success) return { ok: false, message: "Invalid input" };
-  const sb = await supabaseServer();
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input" };
+  const { title, body, action_url, target, target_user_id } = parsed.data;
 
-  if (parsed.data.target_user_id) {
-    const { error } = await sb.from("notifications").insert({
-      user_id: parsed.data.target_user_id,
-      type: "announcement",
-      title: parsed.data.title,
-      body: parsed.data.body,
-      link: parsed.data.action_url || null,
-      read: false,
-    });
-    if (error) return { ok: false, message: safeDbError(error, "Couldn't send notification.", "admin_broadcast_target") };
-    return { ok: true, message: "Sent to user." };
+  let onlyUserId: string | undefined;
+  if (target === "me") {
+    const { data: { user } } = await (await supabaseServer()).auth.getUser();
+    if (!user) return { ok: false, message: "Forbidden" };
+    onlyUserId = user.id;
+  } else if (target === "specific") {
+    // Never fall through to everyone when the ID is missing.
+    if (!target_user_id) return { ok: false, message: "Enter the user's ID." };
+    onlyUserId = target_user_id;
   }
 
-  // Broadcast — fan out across all profiles. notifications.user_id is NOT
-  // NULL on the existing schema, so we insert one row per user. Acceptable
-  // for current platform scale; revisit with a batched RPC if user count
-  // outgrows a single statement.
-  const { data: users } = await sb.from("profiles").select("id");
-  const rows = (users ?? []).map((u: { id: string }) => ({
-    user_id: u.id,
-    type: "announcement",
-    title: parsed.data.title,
-    body: parsed.data.body,
-    link: parsed.data.action_url || null,
-    read: false,
-  }));
-  if (rows.length === 0) return { ok: true, message: "No users to notify." };
-  const { error } = await sb.from("notifications").insert(rows);
-  if (error) return { ok: false, message: safeDbError(error, "Couldn't broadcast notification.", "admin_broadcast_fanout") };
-  return { ok: true, message: `Broadcast sent to ${rows.length} users.` };
+  const { sent, error } = await sendAnnouncement(
+    supabaseAdmin(),
+    { title, body: announcementBody(body, action_url) },
+    onlyUserId,
+  );
+  if (error) {
+    const message = safeDbError(error, "Couldn't send the message.", "admin_broadcast");
+    return { ok: false, message: sent > 0 ? `${message} It already reached ${sent} people, so don't resend it to everyone.` : message };
+  }
+  revalidatePath("/notifications");
+  if (target === "me") return { ok: true, message: "Sent to you. Check your notifications." };
+  return { ok: true, message: target === "specific" ? "Sent to 1 user." : `Sent to ${sent} users.` };
 }
 
 // ---------------------------------------------------------------------------
