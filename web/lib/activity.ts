@@ -26,6 +26,19 @@ export function describeDevice(ua: string | null, homeScreen: boolean): string {
   return browser ? `${os}, ${browser}` : os;
 }
 
+// Most recently seen first: the last recorded visit or login, whichever is later.
+// People never seen keep the order they came in.
+export function sortBySeen<T extends { id: string }>(
+  people: T[],
+  seen: Map<string, { last_active: string | null; last_login: string | null }>,
+): T[] {
+  const at = (p: T) => {
+    const s = seen.get(p.id);
+    return Math.max(Date.parse(s?.last_active ?? "") || 0, Date.parse(s?.last_login ?? "") || 0);
+  };
+  return [...people].sort((a, b) => at(b) - at(a));
+}
+
 export function timeAgo(iso: string | null, now = Date.now()): string {
   if (!iso) return "—";
   const min = Math.floor((now - new Date(iso).getTime()) / 60_000);

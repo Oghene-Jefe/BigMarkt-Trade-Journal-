@@ -3,12 +3,15 @@ import type { Route } from "next";
 import { supabaseServer } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/admin";
 import { fmtMoney } from "@/lib/format";
-import { countryName, timeAgo } from "@/lib/activity";
+import { countryName, sortBySeen, timeAgo } from "@/lib/activity";
 import { banUserAction, unbanUserAction, grantProAction, revokeProAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 50;
+// Visits and logins aren't columns on profiles, so that order is worked out here
+// from the newest 1000 matches. Past that many people, sort in the database.
+const SORT_LIMIT = 1000;
 
 type ProfileRow = {
   id: string;
@@ -31,6 +34,8 @@ type Activity = {
   country: string | null;
 };
 
+type Sort = "active" | "newest";
+
 type Filter = "all" | "banned" | "verified";
 
 function parseFilter(v: string | string[] | undefined): Filter {
@@ -51,12 +56,14 @@ export default async function AdminUsersPage({
     search?: string | string[];
     filter?: string | string[];
     page?: string | string[];
+    sort?: string | string[];
   }>;
 }) {
   await requireAdmin();
   const sp = await searchParams;
   const search = (Array.isArray(sp.search) ? sp.search[0] : sp.search) ?? "";
   const filter = parseFilter(sp.filter);
+  const sort: Sort = (Array.isArray(sp.sort) ? sp.sort[0] : sp.sort) === "newest" ? "newest" : "active";
   const pageNum = Math.max(
     1,
     parseInt(String(Array.isArray(sp.page) ? sp.page[0] : sp.page ?? "1"), 10) || 1,
@@ -93,25 +100,34 @@ export default async function AdminUsersPage({
 
   const from = (pageNum - 1) * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
-  const { data, count } = await q.range(from, to);
+  const { data, count } = await (sort === "active" ? q.range(0, SORT_LIMIT - 1) : q.range(from, to));
 
-  const users = (data ?? []) as ProfileRow[];
+  const found = (data ?? []) as ProfileRow[];
   const total = count ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil((sort === "active" ? found.length : total) / PAGE_SIZE));
+
+  const activityMap = new Map<string, Activity>();
+  if (found.length > 0) {
+    const activity = await sb.rpc("admin_user_activity", { p_user_ids: found.map((u) => u.id) });
+    // The rest of the page still works without it, newest first.
+    if (activity.error) console.error("admin_user_activity failed:", activity.error.message);
+    for (const a of (activity.data ?? []) as Activity[]) activityMap.set(a.user_id, a);
+  }
+  const users = sort === "active" ? sortBySeen(found, activityMap).slice(from, to + 1) : found;
+
+  const href = (o: { filter?: Filter; sort?: Sort; page?: number }) => {
+    const p = new URLSearchParams({ filter: o.filter ?? filter, sort: o.sort ?? sort });
+    if (o.page) p.set("page", String(o.page));
+    if (search) p.set("search", search);
+    return `/admin/users?${p}` as Route;
+  };
 
   // Per-user trade counts + P&L via a single rollup query.
   const ids = users.map((u) => u.id);
   const tradeCountMap = new Map<string, number>();
   const tradePnlMap = new Map<string, number>();
-  const activityMap = new Map<string, Activity>();
   if (ids.length > 0) {
-    const [{ data: tradeRows }, activity] = await Promise.all([
-      sb.from("trades").select("user_id, pnl").in("user_id", ids),
-      sb.rpc("admin_user_activity", { p_user_ids: ids }),
-    ]);
-    // The rest of the page still works without it.
-    if (activity.error) console.error("admin_user_activity failed:", activity.error.message);
-    for (const a of (activity.data ?? []) as Activity[]) activityMap.set(a.user_id, a);
+    const { data: tradeRows } = await sb.from("trades").select("user_id, pnl").in("user_id", ids);
     for (const r of (tradeRows ?? []) as { user_id: string; pnl: number | null }[]) {
       tradeCountMap.set(r.user_id, (tradeCountMap.get(r.user_id) ?? 0) + 1);
       tradePnlMap.set(r.user_id, (tradePnlMap.get(r.user_id) ?? 0) + (r.pnl ?? 0));
@@ -131,6 +147,7 @@ export default async function AdminUsersPage({
 
       <form method="get" className="flex flex-wrap items-end gap-3">
         <input type="hidden" name="filter" value={filter} />
+        <input type="hidden" name="sort" value={sort} />
         <label className="flex flex-col gap-1 text-xs text-muted">
           Search
           <input
@@ -153,7 +170,7 @@ export default async function AdminUsersPage({
         {(["all", "banned", "verified"] as Filter[]).map((f) => (
           <Link
             key={f}
-            href={`/admin/users?filter=${f}${search ? `&search=${encodeURIComponent(search)}` : ""}` as Route}
+            href={href({ filter: f })}
             className={`rounded-md px-3 py-1.5 text-xs font-medium capitalize ${
               filter === f
                 ? "bg-gold text-black"
@@ -161,6 +178,22 @@ export default async function AdminUsersPage({
             }`}
           >
             {f}
+          </Link>
+        ))}
+      </div>
+
+      <div className="flex items-center gap-2 text-xs">
+        <span className="text-muted">Sort by</span>
+        {([["active", "Recently active"], ["newest", "Newest accounts"]] as [Sort, string][]).map(([s, label]) => (
+          <Link
+            key={s}
+            href={href({ sort: s })}
+            aria-current={sort === s ? "true" : undefined}
+            className={`rounded-md border px-3 py-1.5 font-medium ${
+              sort === s ? "border-gold text-gold" : "border-white/10 text-muted hover:text-white"
+            }`}
+          >
+            {label}
           </Link>
         ))}
       </div>
@@ -317,7 +350,7 @@ export default async function AdminUsersPage({
 
       <div className="flex items-center justify-between text-xs text-muted">
         <Link
-          href={`/admin/users?filter=${filter}&page=${Math.max(1, pageNum - 1)}${search ? `&search=${encodeURIComponent(search)}` : ""}` as Route}
+          href={href({ page: Math.max(1, pageNum - 1) })}
           className={`rounded border border-white/10 px-3 py-1 ${pageNum <= 1 ? "pointer-events-none opacity-40" : "hover:bg-white/5"}`}
         >
           ← Prev
@@ -326,7 +359,7 @@ export default async function AdminUsersPage({
           Page {pageNum} / {totalPages}
         </span>
         <Link
-          href={`/admin/users?filter=${filter}&page=${Math.min(totalPages, pageNum + 1)}${search ? `&search=${encodeURIComponent(search)}` : ""}` as Route}
+          href={href({ page: Math.min(totalPages, pageNum + 1) })}
           className={`rounded border border-white/10 px-3 py-1 ${pageNum >= totalPages ? "pointer-events-none opacity-40" : "hover:bg-white/5"}`}
         >
           Next →
