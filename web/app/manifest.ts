@@ -8,6 +8,9 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "BigMarkt",
     short_name: "BigMarkt",
+    // Without this the icon opens whichever page it was added from.
+    start_url: "/dashboard",
+    scope: "/",
     display: "browser",
     background_color: "#0A0A0A",
     theme_color: "#0A0A0A",
