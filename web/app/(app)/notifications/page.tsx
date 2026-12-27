@@ -9,6 +9,8 @@ import {
   Bell,
   UserPlus,
   Award,
+  Megaphone,
+  MessageCircle,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -16,6 +18,7 @@ import {
   markAllNotificationsReadAction,
   markNotificationReadAction,
 } from "@/lib/actions/notifications";
+import { splitAnnouncementLink } from "@/lib/broadcast";
 import { fmtDate } from "@/lib/format";
 import { PageHeader, EmptyState } from "@/components/ui";
 import type { NotificationType } from "@/lib/types";
@@ -34,6 +37,8 @@ const ICONS: Record<NotificationType, LucideIcon> = {
   new_follower: UserPlus,
   trade_approved: CheckCircle2,
   challenge_badge: Award,
+  announcement: Megaphone,
+  support_reply: MessageCircle,
 };
 
 async function markAllAction() {
@@ -91,6 +96,10 @@ export default async function NotificationsPage() {
           {notifications.map((n) => {
             const Icon = ICONS[n.type] ?? Bell;
             const unread = !n.read;
+            const { text, link } =
+              n.type === "announcement" && n.body
+                ? splitAnnouncementLink(n.body)
+                : { text: n.body, link: null };
             return (
               <li key={n.id}>
                 <form action={markOneAction}>
@@ -106,13 +115,23 @@ export default async function NotificationsPage() {
                     <Icon size={18} aria-hidden className="mt-0.5 shrink-0 text-muted" />
                     <div className="min-w-0 flex-1">
                       <p className="font-medium text-white">{n.title}</p>
-                      {n.body ? (
-                        <p className="mt-1 text-sm text-muted">{n.body}</p>
+                      {text ? (
+                        <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted">{text}</p>
                       ) : null}
                     </div>
                     <span className="shrink-0 text-xs text-muted">{fmtDate(n.created_at)}</span>
                   </button>
                 </form>
+                {link ? (
+                  <a
+                    href={link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[44px] items-center px-4 text-sm text-gold hover:underline"
+                  >
+                    Open link
+                  </a>
+                ) : null}
               </li>
             );
           })}

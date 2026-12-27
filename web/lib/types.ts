@@ -280,7 +280,9 @@ export type NotificationType =
   | 'subscription_cancelled'
   | 'new_follower'
   | 'trade_approved'
-  | 'challenge_badge';
+  | 'challenge_badge'
+  | 'announcement'
+  | 'support_reply';
 
 export interface Notification {
   id: string;
@@ -288,9 +290,9 @@ export interface Notification {
   type: NotificationType;
   title: string;
   body: string | null;
-  link: string | null;
+  related_leader_id: string | null;
+  related_trade_id: string | null;
   read: boolean;
-  metadata: Record<string, unknown> | null;
   created_at: string;
 }
 

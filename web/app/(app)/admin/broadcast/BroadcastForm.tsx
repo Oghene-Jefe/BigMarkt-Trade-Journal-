@@ -3,13 +3,13 @@
 import { useState, useTransition } from "react";
 import { broadcastNotificationAction } from "../actions";
 
-type Target = "all" | "specific";
+type Target = "me" | "all" | "specific";
 
 export default function BroadcastForm() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [actionUrl, setActionUrl] = useState("");
-  const [target, setTarget] = useState<Target>("all");
+  const [target, setTarget] = useState<Target>("me");
   const [targetUserId, setTargetUserId] = useState("");
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -17,23 +17,28 @@ export default function BroadcastForm() {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim() || !body.trim()) return;
-    const audience = target === "all" ? "all users" : "1 user";
-    if (!window.confirm(`You are about to send to ${audience}. Are you sure?`)) {
+    if (
+      target !== "me" &&
+      !window.confirm(`You are about to send to ${target === "all" ? "ALL users" : "1 user"}. Are you sure?`)
+    ) {
       return;
     }
     const fd = new FormData();
     fd.set("title", title.trim());
     fd.set("body", body.trim());
     fd.set("action_url", actionUrl.trim());
+    fd.set("target", target);
     if (target === "specific") fd.set("target_user_id", targetUserId.trim());
     startTransition(async () => {
       const res = await broadcastNotificationAction(null, fd);
       setResult(res);
-      if (res.ok) {
+      // Keep the message after a test, ready to send to everyone.
+      if (res.ok && target !== "me") {
         setTitle("");
         setBody("");
         setActionUrl("");
         setTargetUserId("");
+        setTarget("me");
       }
     });
   }
@@ -70,6 +75,16 @@ export default function BroadcastForm() {
           <input
             type="radio"
             name="target"
+            value="me"
+            checked={target === "me"}
+            onChange={() => setTarget("me")}
+          />
+          Just me (test)
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="radio"
+            name="target"
             value="all"
             checked={target === "all"}
             onChange={() => setTarget("all")}
@@ -99,7 +114,7 @@ export default function BroadcastForm() {
       </fieldset>
 
       <label className="flex flex-col gap-1 text-xs text-muted">
-        Action URL (optional)
+        Link (optional)
         <input
           type="url"
           value={actionUrl}
@@ -139,7 +154,7 @@ export default function BroadcastForm() {
           disabled={pending || !title.trim() || !body.trim()}
           className="rounded-md bg-gold px-5 py-2 text-sm font-medium text-black disabled:opacity-50"
         >
-          {pending ? "SENDING…" : "SEND BROADCAST"}
+          {pending ? "SENDING…" : target === "me" ? "SEND TEST" : target === "all" ? "SEND TO ALL USERS" : "SEND"}
         </button>
       </div>
     </form>
