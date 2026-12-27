@@ -91,7 +91,7 @@ export default async function BlogPostPage({ params }: Props) {
             Track your trades on BigMarkt
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-white/70">
-            Auto-capture every trade from MT4/MT5. Build a verified performance record.
+            Auto-capture every trade from MT5. Build a verified performance record.
             Follow top traders. Free to start.
           </p>
           <a

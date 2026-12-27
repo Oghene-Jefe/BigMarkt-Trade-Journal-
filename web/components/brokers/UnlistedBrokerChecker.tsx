@@ -19,7 +19,7 @@ export default function UnlistedBrokerChecker() {
       <div className="mt-5 space-y-4">
         {step === 0 && (
           <Question
-            text="Does your broker support MT4 or MT5?"
+            text="Is your trading account on MT5?"
             onYes={() => setStep("green")}
             onNo={() => setStep(2)}
           />
@@ -35,7 +35,7 @@ export default function UnlistedBrokerChecker() {
 
         {step === "green" && (
           <Result tone="green" title="You're good — our EA will work.">
-            Install our MT4/MT5 EA on any chart in your terminal. Every fill is
+            Install our MT5 EA on any chart in your terminal. Every fill is
             captured in real time and journaled with a verified trust badge.
           </Result>
         )}
@@ -56,8 +56,8 @@ export default function UnlistedBrokerChecker() {
 
         {step === "red" && (
           <Result tone="red" title="Manual logging only.">
-            Without MT4/MT5 or a public API there's no way for us to read your
-            fills. You can still journal manually — trades will carry the
+            Without MT5 or a public API there's no way for us to read your
+            fills. MT4 isn't supported. You can still journal manually — trades will carry the
             'manual' trust badge instead of the verified one.
           </Result>
         )}
