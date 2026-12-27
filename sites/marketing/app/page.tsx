@@ -32,7 +32,7 @@ const websiteJsonLd = {
 const features = [
   {
     tag: "AUTO-CAPTURED",
-    body: "Your MT4/MT5 EA streams every fill into your journal. Timestamped server-side, never edited after the fact.",
+    body: "Your MT5 EA streams every fill into your journal. Timestamped server-side, never edited after the fact.",
   },
   {
     tag: "PUBLIC LEADERBOARD",

@@ -74,7 +74,7 @@ export default function BrokersPage() {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by broker name or platform (MT4, MT5, WebSocket…)"
+          placeholder="Search by broker name or platform (MT5, WebSocket…)"
           className="w-full rounded-md border border-white/10 bg-black/40 px-3 py-2 text-base"
         />
         <select

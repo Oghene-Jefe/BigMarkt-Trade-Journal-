@@ -17,7 +17,7 @@ const layers = [
     name: "Proof Layer",
     summary: "Server-captured trade history.",
     detail:
-      "A read-only Expert Advisor for MetaTrader 4 and 5 reads every fill from the trader's broker terminal and ships it to the journal in real time. Trades arrive timestamped server-side, with no manual edit path, no screenshot upload, and no after-the-fact rewrite. The journal entry is what the broker confirmed — nothing else.",
+      "A read-only Expert Advisor for MetaTrader 5 reads every fill from the trader's broker terminal and ships it to the journal in real time. Trades arrive timestamped server-side, with no manual edit path, no screenshot upload, and no after-the-fact rewrite. The journal entry is what the broker confirmed — nothing else.",
   },
   {
     n: "02",
@@ -109,7 +109,7 @@ export default function ProtocolPage() {
             Broker <span className="text-[#C9A84C]">compatibility</span>
           </h2>
           <p className="mt-6 max-w-3xl text-base leading-relaxed text-white/75">
-            BigMarkt ships an Expert Advisor for MetaTrader 4 and MetaTrader 5. Most regulated retail FX/CFD brokers are supported out of the box. cTrader and broker-API integrations are on the roadmap.
+            BigMarkt ships an Expert Advisor for MetaTrader 5, which most regulated retail FX/CFD brokers offer. MetaTrader 4 is not supported; those trades can be added manually. cTrader and broker-API integrations are on the roadmap.
           </p>
           <a
             href="https://journal.bigmarkt.co/brokers"

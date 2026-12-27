@@ -53,9 +53,9 @@ export default function Post() {
         management holds up under pressure versus after a winning streak.
       </p>
 
-      <h2>How BigMarkt works with MT4 and MT5</h2>
+      <h2>How BigMarkt works with MT5</h2>
       <p>
-        BigMarkt connects to your MetaTrader account through a read-only Expert Advisor. The EA
+        BigMarkt connects to your MetaTrader 5 account through a read-only Expert Advisor. The EA
         is installed once — a five-minute process — and from that point it runs silently in the
         background. Every trade execution on your account is streamed to your BigMarkt journal
         automatically: entry, exit, stop loss, take profit, lot size, direction, and P&amp;L,
@@ -97,7 +97,7 @@ export default function Post() {
         data, BigMarkt captures everything you need to find out.
       </p>
       <p>
-        BigMarkt is free to start. No credit card required. It works with any MT4 or MT5 broker.
+        BigMarkt is free to start. No credit card required. Automatic recording works with MT5 brokers that allow EAs, and you can add any other trade manually.
       </p>
     </>
   );

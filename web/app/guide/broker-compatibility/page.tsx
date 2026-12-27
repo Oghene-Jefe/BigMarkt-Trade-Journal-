@@ -32,7 +32,7 @@ export default function BrokerCompatibilityPage() {
         rows={[
           ["Supported", "Full MT5 + EA compatibility confirmed"],
           ["Partial", "Works with caveats — read the notes"],
-          ["Unsupported", "No MT4/MT5, or EA explicitly restricted"],
+          ["Unsupported", "No MT5, or EA explicitly restricted. Add trades manually"],
           ["Inactive", "Listed for reference, not currently recommended"],
         ]}
       />

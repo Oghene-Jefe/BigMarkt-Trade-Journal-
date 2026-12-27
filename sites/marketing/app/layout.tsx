@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     template: "%s — BigMarkt",
   },
   description:
-    "Log forex, gold, crypto and stock trades automatically from MT4/MT5. Build a verified performance record. Follow top traders. Free to start — bigmarkt.co",
+    "Log forex, gold, crypto and stock trades automatically from MT5. Build a verified performance record. Follow top traders. Free to start — bigmarkt.co",
   metadataBase: new URL("https://www.bigmarkt.co"),
   keywords: [
     "forex trading journal",
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "BigMarkt — The Verified Trading Journal for Serious Traders",
     description:
-      "Log forex, gold, crypto and stock trades automatically from MT4/MT5. Build a verified performance record. Follow top traders. Free to start.",
+      "Log forex, gold, crypto and stock trades automatically from MT5. Build a verified performance record. Follow top traders. Free to start.",
     url: "https://www.bigmarkt.co",
     siteName: "BigMarkt",
     images: [{ url: "/images/bigmarkt-logo.png", width: 1200, height: 630 }],
@@ -54,7 +54,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "BigMarkt — The Verified Trading Journal for Serious Traders",
     description:
-      "Log forex, gold, crypto and stock trades automatically from MT4/MT5. Build a verified performance record. Follow top traders. Free to start.",
+      "Log forex, gold, crypto and stock trades automatically from MT5. Build a verified performance record. Follow top traders. Free to start.",
     images: ["/images/bigmarkt-logo.png"],
   },
   verification: {

@@ -70,13 +70,13 @@ export default function Post() {
       <h2>An important clarification on prop firm terms</h2>
       <p>
         BigMarkt is a journaling tool, not a copy trading platform. The EA that connects to
-        your MetaTrader account is <strong>read-only</strong> — it captures trade data and sends
+        your MetaTrader 5 account is <strong>read-only</strong> — it captures trade data and sends
         it to your journal. It does not open positions, modify orders, or close trades. It has
         no ability to interact with your account beyond reading execution data.
       </p>
       <p>
         This means using BigMarkt does not violate the terms of any prop firm that allows
-        MetaTrader. FTMO, The5ers, FundedNext, E8 Markets, and Funded Trader all allow MT4 and
+        MetaTrader 5. FTMO, The5ers, FundedNext, E8 Markets, and Funded Trader all allow
         MT5 accounts with third-party tools that do not execute trades. BigMarkt falls squarely
         in that category.
       </p>
@@ -94,8 +94,8 @@ export default function Post() {
         verified data is the only thing that holds up. Screenshots do not. A BigMarkt profile does.
       </p>
       <p>
-        BigMarkt is free to start. The EA setup takes ten minutes and works with any MT4 or MT5
-        account, including funded accounts from any firm that supports the platform.
+        BigMarkt is free to start. The EA setup takes ten minutes and works with MT5
+        accounts, including funded accounts from any firm that supports the platform.
       </p>
     </>
   );
