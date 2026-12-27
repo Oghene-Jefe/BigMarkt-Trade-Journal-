@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Download } from "lucide-react";
 import Logo from "@/components/ui/Logo";
 import { ANDROID_APK_URL } from "@/lib/mobile-app";
+import OpenFromHomeScreen from "./OpenFromHomeScreen";
 
 const DESCRIPTION =
   "Get the BigMarkt app for Android, or add BigMarkt to your iPhone home screen. Same account, same trades.";
@@ -17,6 +18,7 @@ export const metadata: Metadata = {
 export default function DownloadPage() {
   return (
     <main className="min-h-screen bg-bg px-4 py-12 text-white">
+      <OpenFromHomeScreen />
       <div className="mx-auto max-w-md">
         <Link href="/" aria-label="Back to home" className="flex justify-center">
           <Logo size="lg" />
@@ -59,6 +61,10 @@ export default function DownloadPage() {
             <li>
               Tap <strong className="text-white">Share</strong>, then{" "}
               <strong className="text-white">Add to Home Screen</strong>.
+            </li>
+            <li>
+              Open BigMarkt from your home screen and log in. The icon keeps its own login, separate from
+              Safari, so you may need to do this once.
             </li>
           </ol>
         </section>
