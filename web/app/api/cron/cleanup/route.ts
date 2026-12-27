@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { verifyCronAuth } from "@/lib/cron/auth";
+import { ACTIVITY_KEEP_DAYS } from "@/lib/activity";
 
 // Vercel cron — runs daily at 03:00 UTC.
-// Prunes two append-only housekeeping tables that grow unbounded without
+// Prunes three housekeeping tables that grow unbounded without
 // periodic cleanup:
 //   • ea_request_nonces  — replay-protection nonces older than 10 minutes
 //   • abuse_log          — rate-limit ledger entries older than 7 days
+//   • user_activity      — visits older than 90 days, as the privacy policy says
 // Both RPCs are SECURITY DEFINER and revoked from public; must be called
 // via the service role. Protected by CRON_SECRET via `verifyCronAuth`
 // (constant-time compare — audit findings H-8 + H-9).
@@ -19,9 +21,11 @@ export async function GET(req: Request) {
 
   const sb = supabaseAdmin();
 
-  const [noncesRes, abuseRes] = await Promise.all([
+  const oldest = new Date(Date.now() - ACTIVITY_KEEP_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const [noncesRes, abuseRes, activityRes] = await Promise.all([
     sb.rpc("cleanup_ea_request_nonces"),
     sb.rpc("cleanup_abuse_log"),
+    sb.from("user_activity").delete({ count: "exact" }).lt("day", oldest),
   ]);
 
   if (noncesRes.error) {
@@ -30,6 +34,11 @@ export async function GET(req: Request) {
   }
   if (abuseRes.error) {
     console.error("Cron cleanup: cleanup_abuse_log failed", abuseRes.error);
+    return NextResponse.json({ error: "Internal error" }, { status: 500 });
+  }
+
+  if (activityRes.error) {
+    console.error("Cron cleanup: user_activity failed", activityRes.error);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 
@@ -44,5 +53,6 @@ export async function GET(req: Request) {
   return NextResponse.json({
     ea_request_nonces_deleted: noncesDeleted,
     abuse_log_deleted: abuseDeleted,
+    user_activity_deleted: activityRes.count ?? 0,
   });
 }
