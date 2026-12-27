@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { randomSuffix, usernameFromName } from "@/lib/username";
+import ActivityPing from "@/components/activity/ActivityPing";
 import SetupForm from "./SetupForm";
 
 export const dynamic = "force-dynamic";
@@ -35,5 +36,10 @@ export default async function OnboardingPage() {
     if (clash) username = `${username}-${randomSuffix()}`;
   }
 
-  return <SetupForm initialDisplayName={displayName} initialUsername={username} />;
+  return (
+    <>
+      <SetupForm initialDisplayName={displayName} initialUsername={username} />
+      <ActivityPing />
+    </>
+  );
 }

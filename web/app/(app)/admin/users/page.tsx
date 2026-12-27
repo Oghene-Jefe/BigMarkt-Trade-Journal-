@@ -3,6 +3,7 @@ import type { Route } from "next";
 import { supabaseServer } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/admin";
 import { fmtMoney } from "@/lib/format";
+import { countryName, timeAgo } from "@/lib/activity";
 import { banUserAction, unbanUserAction, grantProAction, revokeProAction } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,15 @@ type ProfileRow = {
   banned_reason: string | null;
   plan: string | null;
   plan_status: string | null;
+};
+
+type Activity = {
+  user_id: string;
+  last_login: string | null;
+  last_active: string | null;
+  device: string | null;
+  ip: string | null;
+  country: string | null;
 };
 
 type Filter = "all" | "banned" | "verified";
@@ -93,11 +103,15 @@ export default async function AdminUsersPage({
   const ids = users.map((u) => u.id);
   const tradeCountMap = new Map<string, number>();
   const tradePnlMap = new Map<string, number>();
+  const activityMap = new Map<string, Activity>();
   if (ids.length > 0) {
-    const { data: tradeRows } = await sb
-      .from("trades")
-      .select("user_id, pnl")
-      .in("user_id", ids);
+    const [{ data: tradeRows }, activity] = await Promise.all([
+      sb.from("trades").select("user_id, pnl").in("user_id", ids),
+      sb.rpc("admin_user_activity", { p_user_ids: ids }),
+    ]);
+    // The rest of the page still works without it.
+    if (activity.error) console.error("admin_user_activity failed:", activity.error.message);
+    for (const a of (activity.data ?? []) as Activity[]) activityMap.set(a.user_id, a);
     for (const r of (tradeRows ?? []) as { user_id: string; pnl: number | null }[]) {
       tradeCountMap.set(r.user_id, (tradeCountMap.get(r.user_id) ?? 0) + 1);
       tradePnlMap.set(r.user_id, (tradePnlMap.get(r.user_id) ?? 0) + (r.pnl ?? 0));
@@ -161,6 +175,9 @@ export default async function AdminUsersPage({
               <th className="px-3 py-2 text-right">Trades</th>
               <th className="px-3 py-2 text-right">P&amp;L</th>
               <th className="px-3 py-2 text-left">Joined</th>
+              <th className="px-3 py-2 text-left">Last login</th>
+              <th className="px-3 py-2 text-left">Last active</th>
+              <th className="px-3 py-2 text-left">Device</th>
               <th className="px-3 py-2 text-left">Status</th>
               <th className="px-3 py-2 text-right">Actions</th>
             </tr>
@@ -168,7 +185,7 @@ export default async function AdminUsersPage({
           <tbody>
             {users.length === 0 ? (
               <tr>
-                <td colSpan={8} className="p-6 text-center text-sm text-muted">
+                <td colSpan={11} className="p-6 text-center text-sm text-muted">
                   No users match.
                 </td>
               </tr>
@@ -177,6 +194,7 @@ export default async function AdminUsersPage({
                 const display = u.username || u.display_name || u.email?.split("@")[0] || "Trader";
                 const initial = display.charAt(0).toUpperCase();
                 const banned = !!u.is_banned;
+                const seen = activityMap.get(u.id);
                 const isProUser = u.plan === "pro" && (u.plan_status === "active" || u.plan_status === "comp");
                 return (
                   <tr key={u.id} className="border-t border-white/5">
@@ -210,6 +228,14 @@ export default async function AdminUsersPage({
                       {fmtMoney(tradePnlMap.get(u.id) ?? 0)}
                     </td>
                     <td className="px-3 py-2 text-xs text-muted">{fmtDate(u.created_at)}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-xs text-muted">{timeAgo(seen?.last_login ?? null)}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-xs text-white">{timeAgo(seen?.last_active ?? null)}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-xs text-muted">
+                      {seen?.device ?? "—"}
+                      {seen?.device ? (
+                        <div>{[countryName(seen.country), seen.ip].filter(Boolean).join(" · ")}</div>
+                      ) : null}
+                    </td>
                     <td className="px-3 py-2">
                       <span
                         className="rounded px-2 py-0.5 text-[10px] uppercase tracking-wider"
@@ -231,6 +257,12 @@ export default async function AdminUsersPage({
                     </td>
                     <td className="px-3 py-2 text-right">
                       <div className="flex justify-end gap-2">
+                        <Link
+                          href={`/admin/users/${u.id}` as Route}
+                          className="rounded border border-white/20 px-2 py-1 text-xs hover:bg-white/5"
+                        >
+                          Activity
+                        </Link>
                         <Link
                           href={`/admin/trades?user=${u.id}` as Route}
                           className="rounded border border-white/20 px-2 py-1 text-xs hover:bg-white/5"

@@ -27,7 +27,7 @@ export default function PrivacyPage() {
         </Link>
 
         <h1 className="mt-8 font-display text-4xl tracking-wider text-gold">Privacy Policy</h1>
-        <p className="mt-2 text-sm text-muted">Last updated: 8 June 2026</p>
+        <p className="mt-2 text-sm text-muted">Last updated: 27 December 2026</p>
 
         <div className="mt-12 space-y-10 text-white/80">
 
@@ -73,8 +73,9 @@ export default function PrivacyPage() {
               <li className="flex gap-3">
                 <span className="mt-1 text-gold">•</span>
                 <span>
-                  <strong className="text-white">Technical data:</strong> basic usage and
-                  device information needed to operate and secure the sites.
+                  <strong className="text-white">Technical data:</strong> when you use BigMarkt while
+                  signed in, we record the time, the type of device and browser, your IP address
+                  and the country it suggests.
                 </span>
               </li>
             </ul>
@@ -101,6 +102,13 @@ export default function PrivacyPage() {
                 <span className="mt-1 text-gold">•</span>
                 <span>
                   To keep the service secure and working — basis: our legitimate interest.
+                </span>
+              </li>
+              <li className="flex gap-3">
+                <span className="mt-1 text-gold">•</span>
+                <span>
+                  To see how often BigMarkt is used and on which devices, so we can support
+                  you and improve it — basis: our legitimate interest.
                 </span>
               </li>
             </ul>
@@ -157,7 +165,8 @@ export default function PrivacyPage() {
           <section>
             <h2 className="text-xl font-semibold text-white">How long we keep it</h2>
             <p className="mt-3 leading-relaxed">
-              We keep account and journal data for as long as your account is active. If you
+              We keep account and journal data for as long as your account is active. Records of
+              when and from where you used BigMarkt are deleted after 90 days. If you
               ask us to delete your account, we remove your personal data from our systems,
               except where we must retain limited information to meet a legal obligation. Form
               submissions from people who do not create an account are kept only as long as

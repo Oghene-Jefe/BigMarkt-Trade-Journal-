@@ -9,6 +9,7 @@ import Logo from "@/components/ui/Logo";
 import { EcosystemFooter } from "@/components/ui/EcosystemFooter";
 import ChatWidgetMount from "@/components/support/ChatWidgetMount";
 import MobileNav from "@/components/layout/MobileNav";
+import ActivityPing from "@/components/activity/ActivityPing";
 
 // Auth + onboarding gate for the app shell. Every page under (app)
 // requires a session AND a completed profile (display_name set).
@@ -71,6 +72,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <EcosystemFooter />
       <ChatWidgetMount userId={user.id} username={username} />
       <MobileNav />
+      <ActivityPing />
     </div>
   );
 }
