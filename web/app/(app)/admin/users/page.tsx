@@ -171,13 +171,13 @@ export default async function AdminUsersPage({
             <tr>
               <th className="px-3 py-2 text-left"></th>
               <th className="px-3 py-2 text-left">User</th>
+              <th className="px-3 py-2 text-left">Last active</th>
+              <th className="px-3 py-2 text-left">Device</th>
+              <th className="px-3 py-2 text-left">Last login</th>
               <th className="px-3 py-2 text-left">Email</th>
               <th className="px-3 py-2 text-right">Trades</th>
               <th className="px-3 py-2 text-right">P&amp;L</th>
               <th className="px-3 py-2 text-left">Joined</th>
-              <th className="px-3 py-2 text-left">Last login</th>
-              <th className="px-3 py-2 text-left">Last active</th>
-              <th className="px-3 py-2 text-left">Device</th>
               <th className="px-3 py-2 text-left">Status</th>
               <th className="px-3 py-2 text-right">Actions</th>
             </tr>
@@ -207,11 +207,21 @@ export default async function AdminUsersPage({
                       </div>
                     </td>
                     <td className="px-3 py-2">
-                      <div className="font-medium text-white">{display}</div>
+                      <Link href={`/admin/users/${u.id}` as Route} className="font-medium text-white hover:text-gold">
+                        {display}
+                      </Link>
                       {u.display_name && u.display_name !== display ? (
                         <div className="text-xs text-muted">{u.display_name}</div>
                       ) : null}
                     </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-xs text-white">{timeAgo(seen?.last_active ?? null)}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-xs text-muted">
+                      {seen?.device ?? "—"}
+                      {seen?.device ? (
+                        <div>{[countryName(seen.country), seen.ip].filter(Boolean).join(" · ")}</div>
+                      ) : null}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-xs text-muted">{timeAgo(seen?.last_login ?? null)}</td>
                     <td className="px-3 py-2 text-xs text-muted">{u.email ?? "—"}</td>
                     <td className="px-3 py-2 text-right tabular-nums">
                       {tradeCountMap.get(u.id) ?? 0}
@@ -228,14 +238,6 @@ export default async function AdminUsersPage({
                       {fmtMoney(tradePnlMap.get(u.id) ?? 0)}
                     </td>
                     <td className="px-3 py-2 text-xs text-muted">{fmtDate(u.created_at)}</td>
-                    <td className="whitespace-nowrap px-3 py-2 text-xs text-muted">{timeAgo(seen?.last_login ?? null)}</td>
-                    <td className="whitespace-nowrap px-3 py-2 text-xs text-white">{timeAgo(seen?.last_active ?? null)}</td>
-                    <td className="whitespace-nowrap px-3 py-2 text-xs text-muted">
-                      {seen?.device ?? "—"}
-                      {seen?.device ? (
-                        <div>{[countryName(seen.country), seen.ip].filter(Boolean).join(" · ")}</div>
-                      ) : null}
-                    </td>
                     <td className="px-3 py-2">
                       <span
                         className="rounded px-2 py-0.5 text-[10px] uppercase tracking-wider"

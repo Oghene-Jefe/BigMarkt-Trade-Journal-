@@ -12,6 +12,7 @@ import {
 import { supabaseServer } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/admin";
 import { fmtMoney, fmtDate } from "@/lib/format";
+import { countryName, timeAgo } from "@/lib/activity";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,14 @@ type SignupRow = {
   source: string | null;
   visibility: string | null;
   created_at: string | null;
+};
+
+type ActiveRow = {
+  user_id: string;
+  last_active: string | null;
+  device: string | null;
+  ip: string | null;
+  country: string | null;
 };
 
 type RecentTradeRow = {
@@ -134,6 +143,21 @@ export default async function AdminPage() {
     0,
   );
 
+  // Newest 1000 accounts is everyone for now. Past that, sort in the database.
+  const { data: people, error: peopleError } = await sb
+    .from("profiles")
+    .select("id, display_name, name, email")
+    .order("created_at", { ascending: false })
+    .limit(1000);
+  const activityRes = await sb.rpc("admin_user_activity", { p_user_ids: (people ?? []).map((p) => p.id) });
+  const activityError = peopleError ?? activityRes.error;
+  if (activityError) console.error("admin recent activity failed:", activityError.message);
+  const personById = new Map((people ?? []).map((p) => [p.id as string, p]));
+  const active = ((activityRes.data ?? []) as ActiveRow[])
+    .filter((a) => a.last_active)
+    .sort((a, b) => Date.parse(b.last_active!) - Date.parse(a.last_active!))
+    .slice(0, 10);
+
   return (
     <div className="space-y-8">
       <div>
@@ -158,6 +182,44 @@ export default async function AdminPage() {
       </section>
 
       <section className="space-y-3">
+        <div className="flex items-center justify-between border-b border-white/10 pb-2">
+          <h2 className="text-sm font-medium text-white">Recently active</h2>
+          <Link href={"/admin/users" as Route} className="text-xs text-gold hover:underline">
+            All users
+          </Link>
+        </div>
+        {activityError ? (
+          <p className="text-xs text-loss">Couldn&apos;t load recent activity.</p>
+        ) : active.length === 0 ? (
+          <p className="text-xs text-muted">No activity recorded yet.</p>
+        ) : (
+          <ul className="divide-y divide-white/5 rounded-lg border border-white/10 bg-panel">
+            {active.map((a) => {
+              const p = personById.get(a.user_id);
+              return (
+                <li key={a.user_id}>
+                  <Link
+                    href={`/admin/users/${a.user_id}` as Route}
+                    className="flex items-start justify-between gap-4 px-4 py-3 hover:bg-white/5"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-white">
+                        {displayName(p?.display_name ?? p?.name ?? null, p?.email ?? null)}
+                      </p>
+                      <p className="break-words text-xs text-muted">
+                        {[a.device, countryName(a.country), a.ip].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-xs text-white">{timeAgo(a.last_active)}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <section className="space-y-3">
         <h2 className="border-b border-white/10 pb-2 text-sm font-medium text-white">
           Management
         </h2>
@@ -166,7 +228,7 @@ export default async function AdminPage() {
             href={"/admin/users" as Route}
             icon={<Users className="h-5 w-5" />}
             title="Users"
-            desc="Manage user accounts, ban / unban, view trade history."
+            desc="Last login, last active, device and location. Ban or unban, view trades."
           />
           <ManageCard
             href={"/admin/trades" as Route}
