@@ -6,11 +6,11 @@ import { userSearchFilter } from "@/lib/user-search";
 
 describe("telegram alerts", () => {
   const a = (o: Partial<Alert>): Alert => ({ id: 1, kind: "signup", ref_id: null, username: null, display_name: null, ...o });
-  it("names people without showing an email", () => {
+  it("shows only the username, with no IDs", () => {
     expect(alertLine(a({ kind: "support", ref_id: "c1", username: "ada", display_name: "Ada" }))).toBe(
-      "💬 Support message from Ada (@ada)\nhttps://journal.bigmarkt.co/admin/support/c1",
+      "💬 Support message from ada\nhttps://journal.bigmarkt.co/admin/support",
     );
-    expect(alertLine(a({ display_name: "ada@x.co" }))).toContain("Someone new");
+    expect(alertLine(a({ display_name: "Ada Obi" }))).toContain("New sign-up: someone with no username yet");
     expect(alertLine(a({ kind: "account_deleted" }))).toBe("🗑️ Someone deleted their account");
   });
   it("summarises the day", () => {

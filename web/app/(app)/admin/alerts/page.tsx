@@ -8,7 +8,7 @@ export default async function AdminAlertsPage() {
   await requireAdmin();
   const ready = telegramReady();
   const hasToken = !!process.env.TELEGRAM_BOT_TOKEN;
-  const chats = hasToken && !ready ? await recentChats() : [];
+  const chats = hasToken ? await recentChats() : [];
 
   return (
     <div className="space-y-6">
@@ -20,23 +20,27 @@ export default async function AdminAlertsPage() {
         </p>
       </div>
 
-      {ready ? (
-        <TestAlertButton />
-      ) : hasToken ? (
+      {ready ? <TestAlertButton /> : null}
+
+      {hasToken ? (
         <div className="space-y-3 rounded-lg border border-white/10 bg-panel p-4 text-sm text-white">
-          <p>The bot is connected. Now choose where it writes: send it any message, or add it to your admin group, then refresh this page.</p>
+          <p>
+            {ready ? "To send alerts to a different chat or a team group" : "The token is saved. Now choose where alerts go"}: send
+            the bot a message, or add it to the group and send /start@ followed by its username there. Then refresh this page.
+          </p>
           {chats.length > 0 ? (
             <ul className="space-y-1">
               {chats.map((c) => (
                 <li key={c.id}>
                   {c.name}: <code className="text-gold">{c.id}</code>
+                  {c.id === process.env.TELEGRAM_CHAT_ID ? <span className="text-muted"> (alerts go here)</span> : null}
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-muted">No messages to the bot yet.</p>
+            <p className="text-muted">No messages to the bot in the last day.</p>
           )}
-          <p className="text-muted">Save the number as TELEGRAM_CHAT_ID in Vercel, then redeploy.</p>
+          <p className="text-muted">Save the number, with its minus sign if it has one, as TELEGRAM_CHAT_ID in Vercel, then redeploy.</p>
         </div>
       ) : (
         <p className="rounded-lg border border-white/10 bg-panel p-4 text-sm text-white">

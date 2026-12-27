@@ -1,5 +1,5 @@
 // Telegram alerts for admins. The queue is filled by database triggers, see
-// migration 0088. Messages carry a name and a link, never what someone wrote,
+// migration 0088. Messages carry a username and a link, never what someone wrote,
 // their email or their results, because Telegram is an outside service.
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";

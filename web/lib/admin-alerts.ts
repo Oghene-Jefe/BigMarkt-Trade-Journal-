@@ -9,15 +9,16 @@ export type Alert = {
 const SITE = "https://journal.bigmarkt.co";
 
 export function alertLine(a: Alert): string {
-  const name = a.display_name && !a.display_name.includes("@") ? a.display_name : null;
-  const who = a.username ? (name ? `${name} (@${a.username})` : `@${a.username}`) : (name ?? "Someone new");
+  // Only the username, and no IDs in links: a whole team can read these. No @
+  // either, as Telegram would link it to an unrelated Telegram account.
+  const who = a.username ?? "someone with no username yet";
   switch (a.kind) {
     case "support":
-      return `💬 Support message from ${who}\n${SITE}/admin/support/${a.ref_id}`;
+      return `💬 Support message from ${who}\n${SITE}/admin/support`;
     case "signup":
       return `👋 New sign-up: ${who}\n${SITE}/admin/users?sort=newest`;
     case "trade":
-      return `📈 ${who} is adding trades\n${SITE}/admin/trades`;
+      return `📈 Trades being added by ${who}\n${SITE}/admin/trades`;
     case "dispute":
       return `⚠️ Dispute opened by ${who}\n${SITE}/admin/disputes`;
     case "account_deleted":
