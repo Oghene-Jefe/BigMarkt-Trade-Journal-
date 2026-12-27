@@ -1,16 +1,18 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { broadcastNotificationAction } from "../actions";
+import { broadcastNotificationAction, type FoundUser } from "../actions";
+import UserPicker, { personName } from "./UserPicker";
 
-type Target = "me" | "all" | "specific";
+type Target = "me" | "all" | "chosen";
 
-export default function BroadcastForm() {
+export default function BroadcastForm({ emailReady }: { emailReady: boolean }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [actionUrl, setActionUrl] = useState("");
   const [target, setTarget] = useState<Target>("me");
-  const [targetUserId, setTargetUserId] = useState("");
+  const [chosen, setChosen] = useState<FoundUser[]>([]);
+  const [email, setEmail] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -19,7 +21,9 @@ export default function BroadcastForm() {
     if (!title.trim() || !body.trim()) return;
     if (
       target !== "me" &&
-      !window.confirm(`You are about to send to ${target === "all" ? "ALL users" : "1 user"}. Are you sure?`)
+      !window.confirm(
+        `Send this ${email ? "notification and email" : "notification"} to ${target === "all" ? "ALL users" : chosen.map(personName).join(", ")}?`,
+      )
     ) {
       return;
     }
@@ -28,7 +32,8 @@ export default function BroadcastForm() {
     fd.set("body", body.trim());
     fd.set("action_url", actionUrl.trim());
     fd.set("target", target);
-    if (target === "specific") fd.set("target_user_id", targetUserId.trim());
+    if (target === "chosen") for (const u of chosen) fd.append("user_id", u.id);
+    if (email) fd.set("email", "1");
     startTransition(async () => {
       const res = await broadcastNotificationAction(null, fd);
       setResult(res);
@@ -37,7 +42,8 @@ export default function BroadcastForm() {
         setTitle("");
         setBody("");
         setActionUrl("");
-        setTargetUserId("");
+        setChosen([]);
+        setEmail(false);
         setTarget("me");
       }
     });
@@ -95,23 +101,26 @@ export default function BroadcastForm() {
           <input
             type="radio"
             name="target"
-            value="specific"
-            checked={target === "specific"}
-            onChange={() => setTarget("specific")}
+            value="chosen"
+            checked={target === "chosen"}
+            onChange={() => setTarget("chosen")}
           />
-          Specific user
+          Choose people
         </label>
-        {target === "specific" ? (
-          <input
-            type="text"
-            placeholder="user uuid"
-            required
-            value={targetUserId}
-            onChange={(e) => setTargetUserId(e.target.value)}
-            className="rounded-md border border-white/10 bg-bg px-3 py-1.5 text-sm text-white"
-          />
-        ) : null}
+        {target === "chosen" ? <UserPicker chosen={chosen} onChange={setChosen} /> : null}
       </fieldset>
+
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" disabled={!emailReady} checked={email} onChange={(e) => setEmail(e.target.checked)} />
+        <span>
+          Also send as an email
+          <span className="block text-xs text-muted">
+            {emailReady
+              ? "Skips people who unsubscribed or never confirmed their email."
+              : "Not set up yet: RESEND_API_KEY is missing in Vercel."}
+          </span>
+        </span>
+      </label>
 
       <label className="flex flex-col gap-1 text-xs text-muted">
         Link (optional)
@@ -151,7 +160,7 @@ export default function BroadcastForm() {
         </span>
         <button
           type="submit"
-          disabled={pending || !title.trim() || !body.trim()}
+          disabled={pending || !title.trim() || !body.trim() || (target === "chosen" && chosen.length === 0)}
           className="rounded-md bg-gold px-5 py-2 text-sm font-medium text-black disabled:opacity-50"
         >
           {pending ? "SENDING…" : target === "me" ? "SEND TEST" : target === "all" ? "SEND TO ALL USERS" : "SEND"}

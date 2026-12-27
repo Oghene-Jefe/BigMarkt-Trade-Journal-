@@ -53,10 +53,12 @@ describe("sendAnnouncement", () => {
     expect(rows[0].type).toBe("announcement");
   });
 
-  it("sends to one person only when asked", async () => {
+  it("sends only to the people chosen, and to nobody when none are", async () => {
     const { db, rows } = fakeDb(29);
-    expect((await sendAnnouncement(db, message, "me")).sent).toBe(1);
-    expect(rows.map((r) => r.user_id)).toEqual(["me"]);
+    expect((await sendAnnouncement(db, message, [])).error).toBeTruthy();
+    expect(rows).toEqual([]);
+    expect((await sendAnnouncement(db, message, ["me", "u3"])).sent).toBe(2);
+    expect(rows.map((r) => r.user_id)).toEqual(["me", "u3"]);
   });
 
   it("sends to nobody if people can't be read, and reports a partial send", async () => {

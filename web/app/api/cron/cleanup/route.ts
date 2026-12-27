@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { verifyCronAuth } from "@/lib/cron/auth";
 import { ACTIVITY_KEEP_DAYS } from "@/lib/activity";
+import { yesterdaySummary } from "@/lib/admin-summary";
+import { sendTelegram, sendWaitingAlerts, telegramReady } from "@/lib/telegram";
 
 // Vercel cron — runs daily at 03:00 UTC.
 // Prunes three housekeeping tables that grow unbounded without
@@ -49,6 +51,19 @@ export async function GET(req: Request) {
     `Cron cleanup complete: ea_request_nonces=${noncesDeleted} rows deleted, ` +
       `abuse_log=${abuseDeleted} rows deleted`,
   );
+
+  // Telegram: old alerts out, anything missed sent, then yesterday's summary.
+  // Trouble here is logged and never fails the cleanup.
+  const { error: alertsError } = await sb
+    .from("admin_alerts")
+    .delete()
+    .lt("created_at", new Date(Date.now() - 30 * 86_400_000).toISOString());
+  if (alertsError) console.error("Cron cleanup: admin_alerts failed", alertsError);
+  if (telegramReady()) {
+    await sendWaitingAlerts(sb);
+    const summary = await yesterdaySummary(sb);
+    if (summary) await sendTelegram(summary);
+  }
 
   return NextResponse.json({
     ea_request_nonces_deleted: noncesDeleted,

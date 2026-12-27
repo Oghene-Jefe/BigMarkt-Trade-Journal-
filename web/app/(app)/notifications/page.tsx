@@ -20,6 +20,8 @@ import {
 } from "@/lib/actions/notifications";
 import { splitAnnouncementLink } from "@/lib/broadcast";
 import { fmtDate } from "@/lib/format";
+import { pushPublicKey } from "@/lib/push";
+import PushToggle from "@/components/push/PushToggle";
 import { PageHeader, EmptyState } from "@/components/ui";
 import type { NotificationType } from "@/lib/types";
 
@@ -58,6 +60,7 @@ async function markOneAction(formData: FormData) {
 export default async function NotificationsPage() {
   const result = await getMyNotificationsAction();
   const isError = !Array.isArray(result);
+  const pushKey = pushPublicKey();
   const notifications = Array.isArray(result) ? result : [];
 
   return (
@@ -77,6 +80,8 @@ export default async function NotificationsPage() {
           ) : null
         }
       />
+
+      {pushKey ? <PushToggle publicKey={pushKey} /> : null}
 
       {isError ? (
         <p className="text-sm text-loss">

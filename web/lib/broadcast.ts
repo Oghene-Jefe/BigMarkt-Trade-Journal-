@@ -20,13 +20,15 @@ export type BroadcastResult = { sent: number; error: { message: string } | null 
 export async function sendAnnouncement(
   db: SupabaseClient,
   message: { title: string; body: string },
-  onlyUserId?: string,
+  onlyUserIds?: string[],
 ): Promise<BroadcastResult> {
   const row = (user_id: string) => ({ user_id, type: "announcement", ...message, read: false });
 
-  if (onlyUserId) {
-    const { error } = await db.from("notifications").insert(row(onlyUserId));
-    return { sent: error ? 0 : 1, error };
+  if (onlyUserIds) {
+    // Never fall through to everyone when nobody was chosen.
+    if (onlyUserIds.length === 0) return { sent: 0, error: { message: "nobody chosen" } };
+    const { error } = await db.from("notifications").insert(onlyUserIds.map(row));
+    return { sent: error ? 0 : onlyUserIds.length, error };
   }
 
   // Read everyone before sending, so a failed read sends to nobody.

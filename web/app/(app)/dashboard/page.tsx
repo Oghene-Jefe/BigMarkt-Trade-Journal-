@@ -9,6 +9,8 @@ import { computeAdherence } from "@/lib/constitution/adherence";
 import { PageHeader, MetricCard, Section } from "@/components/ui";
 import { getNextStep } from "@/lib/activation";
 import NextStepCard from "./NextStepCard";
+import PushToggle from "@/components/push/PushToggle";
+import { pushPublicKey } from "@/lib/push";
 import OpenPositionsPanel from "@/components/dashboard/OpenPositionsPanel";
 import LiveFollowingStrip from "@/components/dashboard/LiveFollowingStrip";
 import { getFollowingOpenPositionsAction } from "@/lib/actions/feed";
@@ -133,11 +135,14 @@ export default async function DashboardPage() {
     pulse.bestDay !== 0 ||
     pulse.worstDay !== 0;
 
+  const pushKey = pushPublicKey();
+
   return (
     <div className="space-y-6">
       <PageHeader title="Dashboard" />
 
       {nextStep ? <NextStepCard step={nextStep} /> : null}
+      {pushKey ? <PushToggle publicKey={pushKey} prompt /> : null}
 
       {adherencePct != null ? (
         <Link href="/constitution" className="block text-xs text-muted hover:text-white">
