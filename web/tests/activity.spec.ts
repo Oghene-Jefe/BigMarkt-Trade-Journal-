@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countryName, describeDevice, timeAgo } from "@/lib/activity";
+import { countryName, describeDevice, sortBySeen, timeAgo } from "@/lib/activity";
 
 const KIT = "AppleWebKit/537.36 (KHTML, like Gecko)";
 
@@ -18,6 +18,19 @@ describe("describeDevice", () => {
   it("names a home screen icon, and always fits the database column", () => {
     expect(describeDevice("Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X)", true)).toBe("iPhone, home screen");
     expect(describeDevice("x".repeat(500), false).length).toBeLessThanOrEqual(40);
+  });
+});
+
+describe("sortBySeen", () => {
+  it("uses the later of visit and login, and leaves the never seen last in order", () => {
+    const people = ["never1", "login", "visit", "never2", "both"].map((id) => ({ id }));
+    const seen = new Map([
+      ["login", { last_active: null, last_login: "2026-12-26T10:00:00.123456+00:00" }],
+      ["visit", { last_active: "2026-12-27T10:00:00+00:00", last_login: "2026-10-01T10:00:00+00:00" }],
+      ["both", { last_active: "2026-12-20T10:00:00+00:00", last_login: "2026-12-27T11:00:00+00:00" }],
+      ["never1", { last_active: null, last_login: null }],
+    ]);
+    expect(sortBySeen(people, seen).map((p) => p.id)).toEqual(["both", "visit", "login", "never1", "never2"]);
   });
 });
 
