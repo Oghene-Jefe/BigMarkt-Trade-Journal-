@@ -7,6 +7,10 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isAdmin, requireAdminForAction } from "@/lib/admin";
 import { safeDbError } from "@/lib/db-error";
 import { announcementBody, sendAnnouncement } from "@/lib/broadcast";
+import { emailAnnouncement } from "@/lib/email";
+import { sendPush } from "@/lib/push";
+import { sendTelegram, telegramReady } from "@/lib/telegram";
+import { userSearchFilter } from "@/lib/user-search";
 
 const idSchema = z.object({ id: z.string().uuid() });
 
@@ -341,9 +345,33 @@ const broadcastSchema = z.object({
       (v) => !v || /^https:\/\//i.test(v),
       { message: "Link must start with https://" },
     ),
-  target: z.enum(["me", "all", "specific"]),
-  target_user_id: z.string().uuid().optional().or(z.literal("")),
+  target: z.enum(["me", "all", "chosen"]),
+  user_ids: z.array(z.string().uuid()).max(200),
+  email: z.boolean(),
 });
+
+export type FoundUser = { id: string; username: string | null; display_name: string | null; email: string | null };
+
+export async function searchUsersAction(typed: string): Promise<FoundUser[]> {
+  if (!(await isAdmin())) return [];
+  const filter = userSearchFilter(String(typed).slice(0, 100));
+  if (!filter) return [];
+  const { data, error } = await (await supabaseServer())
+    .from("profiles")
+    .select("id, username, display_name, email")
+    .or(filter)
+    .order("created_at", { ascending: false })
+    .limit(8);
+  if (error) console.error("searchUsersAction failed:", error.message);
+  return (data ?? []) as FoundUser[];
+}
+
+export async function sendTestAlertAction(): Promise<{ ok: boolean; message: string }> {
+  if (!(await isAdmin())) return { ok: false, message: "Forbidden" };
+  if (!telegramReady()) return { ok: false, message: "Telegram isn't set up yet." };
+  const r = await sendTelegram("✅ BigMarkt alerts are working.");
+  return r.ok ? { ok: true, message: "Sent. Check Telegram." } : { ok: false, message: `Telegram said: ${r.description ?? "no reason given"}` };
+}
 
 export async function broadcastNotificationAction(
   _prev: { ok: boolean; message: string } | null,
@@ -355,34 +383,37 @@ export async function broadcastNotificationAction(
     body: fd.get("body"),
     action_url: fd.get("action_url") ?? "",
     target: fd.get("target"),
-    target_user_id: fd.get("target_user_id") ?? "",
+    user_ids: fd.getAll("user_id"),
+    email: fd.get("email") === "1",
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input" };
-  const { title, body, action_url, target, target_user_id } = parsed.data;
+  const { title, body, action_url, target, user_ids, email } = parsed.data;
 
-  let onlyUserId: string | undefined;
-  if (target === "me") {
-    const { data: { user } } = await (await supabaseServer()).auth.getUser();
-    if (!user) return { ok: false, message: "Forbidden" };
-    onlyUserId = user.id;
-  } else if (target === "specific") {
-    // Never fall through to everyone when the ID is missing.
-    if (!target_user_id) return { ok: false, message: "Enter the user's ID." };
-    onlyUserId = target_user_id;
-  }
+  const { data: { user } } = await (await supabaseServer()).auth.getUser();
+  if (!user) return { ok: false, message: "Forbidden" };
+  // Undefined means everyone, so choosing nobody has to stop here.
+  if (target === "chosen" && user_ids.length === 0) return { ok: false, message: "Choose at least one person." };
+  const only = target === "all" ? undefined : target === "me" ? [user.id] : [...new Set(user_ids)];
 
-  const { sent, error } = await sendAnnouncement(
-    supabaseAdmin(),
-    { title, body: announcementBody(body, action_url) },
-    onlyUserId,
-  );
+  const db = supabaseAdmin();
+  const { sent, error } = await sendAnnouncement(db, { title, body: announcementBody(body, action_url) }, only);
   if (error) {
     const message = safeDbError(error, "Couldn't send the message.", "admin_broadcast");
     return { ok: false, message: sent > 0 ? `${message} It already reached ${sent} people, so don't resend it to everyone.` : message };
   }
   revalidatePath("/notifications");
-  if (target === "me") return { ok: true, message: "Sent to you. Check your notifications." };
-  return { ok: true, message: target === "specific" ? "Sent to 1 user." : `Sent to ${sent} users.` };
+  // It's in their notifications now, so trouble below is reported, not retried.
+  const [popups, mail] = await Promise.all([
+    sendPush(db, { title, body }, only).catch((e) => {
+      console.error("sendPush failed:", e instanceof Error ? e.message : e);
+      return 0;
+    }),
+    email ? emailAnnouncement(db, { title, body, link: action_url || undefined }, user.id, only) : null,
+  ]);
+  const parts = [`Sent to ${target === "me" ? "you" : sent === 1 ? "1 person" : `${sent} people`}.`, `Pop-ups: ${popups}.`];
+  if (mail) parts.push(`Emails: ${mail.sent}.`);
+  if (mail?.error) parts.push(`${mail.error} Don't send again, or people get the notification twice.`);
+  return { ok: !mail?.error, message: parts.join(" ") };
 }
 
 // ---------------------------------------------------------------------------

@@ -8,6 +8,7 @@ import {
   Building2,
   Megaphone,
   ArrowRight,
+  BellRing,
 } from "lucide-react";
 import { supabaseServer } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/admin";
@@ -258,7 +259,13 @@ export default async function AdminPage() {
             href={"/admin/broadcast" as Route}
             icon={<Megaphone className="h-5 w-5" />}
             title="Broadcast"
-            desc="Send announcements to all users or a single user."
+            desc="Send a notification or email to everyone or chosen people."
+          />
+          <ManageCard
+            href={"/admin/alerts" as Route}
+            icon={<BellRing className="h-5 w-5" />}
+            title="Telegram alerts"
+            desc="Hear about support messages, sign-ups and activity."
           />
         </div>
       </section>

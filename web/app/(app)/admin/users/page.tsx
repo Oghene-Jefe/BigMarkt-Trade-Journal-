@@ -4,6 +4,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/admin";
 import { fmtMoney } from "@/lib/format";
 import { countryName, sortBySeen, timeAgo } from "@/lib/activity";
+import { userSearchFilter } from "@/lib/user-search";
 import { banUserAction, unbanUserAction, grantProAction, revokeProAction } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -90,12 +91,8 @@ export default async function AdminUsersPage({
     // Strip every PostgREST syntax character. Also bail out if the
     // remaining term is empty — an all-stripped input shouldn't run an
     // unconditional wildcard search.
-    const term = search.replace(/[%_,().*"\\]/g, "").trim();
-    if (term) {
-      q = q.or(
-        `email.ilike.%${term}%,username.ilike.%${term}%,display_name.ilike.%${term}%`,
-      );
-    }
+    const matching = userSearchFilter(search);
+    if (matching) q = q.or(matching);
   }
 
   const from = (pageNum - 1) * PAGE_SIZE;

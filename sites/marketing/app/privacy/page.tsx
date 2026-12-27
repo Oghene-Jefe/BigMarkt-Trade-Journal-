@@ -105,6 +105,14 @@ export default function PrivacyPage() {
                   you and improve it — basis: our legitimate interest.
                 </span>
               </li>
+              <li className="flex gap-3">
+                <span className="mt-1 text-[#C9A84C]">—</span>
+                <span>
+                  To send you announcements about BigMarkt — basis: our legitimate interest.
+                  Every announcement email has an unsubscribe link, and pop-up notifications
+                  are only sent if you turn them on.
+                </span>
+              </li>
             </ul>
             <p className="mt-4 leading-relaxed">
               We do not sell your personal data, and we do not use it for automated decisions
@@ -140,7 +148,8 @@ export default function PrivacyPage() {
                 <span className="mt-1 text-[#C9A84C]">—</span>
                 <span>
                   <strong className="text-white">Email and communication providers</strong>{" "}
-                  — to handle messages you send us.
+                  — to handle messages you send us, to send you notifications and
+                  emails, and to alert our team when you contact support or use BigMarkt.
                 </span>
               </li>
             </ul>
