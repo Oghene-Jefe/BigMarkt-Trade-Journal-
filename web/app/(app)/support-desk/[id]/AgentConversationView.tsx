@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { useEffect, useRef, useState } from "react";
+import { pushSupportReply } from "@/lib/reply-push";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { SupportConversation, SupportMessage } from "@/lib/types";
 import { Loader2 } from "lucide-react";
@@ -125,6 +126,7 @@ export default function AgentConversationView({
         .select()
         .single();
       if (insertErr) throw insertErr;
+      pushSupportReply((data as SupportMessage).id);
       setMessages((prev) => prev.map((m) => (m.id === optimisticId ? (data as SupportMessage) : m)));
       await supabase
         .from("support_conversations")

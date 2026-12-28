@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countryName, describeDevice, sortBySeen, timeAgo } from "@/lib/activity";
+import { countryName, describeDevice, lastSeen, sortBySeen, timeAgo } from "@/lib/activity";
 
 const KIT = "AppleWebKit/537.36 (KHTML, like Gecko)";
 
@@ -18,6 +18,16 @@ describe("describeDevice", () => {
   it("names a home screen icon, and always fits the database column", () => {
     expect(describeDevice("Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X)", true)).toBe("iPhone, home screen");
     expect(describeDevice("x".repeat(500), false).length).toBeLessThanOrEqual(40);
+  });
+});
+
+describe("lastSeen", () => {
+  it("takes the later of a visit and a login, or whichever exists", () => {
+    const a = "2026-12-26T10:00:00Z", b = "2026-12-27T10:00:00+00:00";
+    expect(lastSeen({ last_login: a, last_active: b })).toBe(b);
+    expect(lastSeen({ last_login: b, last_active: a })).toBe(b);
+    expect(lastSeen({ last_login: a, last_active: null })).toBe(a);
+    expect(lastSeen(undefined)).toBeNull();
   });
 });
 

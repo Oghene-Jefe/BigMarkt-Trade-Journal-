@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { useEffect, useRef, useState } from "react";
+import { pushSupportReply } from "@/lib/reply-push";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { SupportConversation, SupportMessage } from "@/lib/types";
 import { Loader2 } from "lucide-react";
@@ -129,6 +130,7 @@ export default function AdminConversationView({
         .single();
       if (insertErr) throw insertErr;
       const saved = data as SupportMessage;
+      pushSupportReply(saved.id);
       setMessages((prev) =>
         prev.map((m) => (m.id === optimisticId ? saved : m)),
       );

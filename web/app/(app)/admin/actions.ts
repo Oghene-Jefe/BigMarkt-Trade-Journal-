@@ -95,7 +95,7 @@ export async function banUserAction(fd: FormData) {
       banned_at: new Date().toISOString(),
     })
     .eq("id", parsed.data.id);
-  revalidatePath("/admin/users");
+  revalidatePath("/admin/users", "layout"); // the list and each person's page
 }
 
 export async function unbanUserAction(fd: FormData) {
@@ -109,7 +109,7 @@ export async function unbanUserAction(fd: FormData) {
     .from("profiles")
     .update({ is_banned: false, banned_reason: null, banned_at: null })
     .eq("id", parsed.data.id);
-  revalidatePath("/admin/users");
+  revalidatePath("/admin/users", "layout"); // the list and each person's page
 }
 
 // ---------------------------------------------------------------------------
@@ -480,7 +480,7 @@ export async function grantProAction(fd: FormData) {
     .update({ plan: "pro", plan_status: "comp", plan_source: "admin_comp", plan_renews_at: null })
     .eq("id", parsed.data.id);
   if (error) console.error("grantProAction failed", { code: error.code, message: error.message });
-  revalidatePath("/admin/users");
+  revalidatePath("/admin/users", "layout"); // the list and each person's page
 }
 
 // Revoke a comped/Pro user back to free.
@@ -494,5 +494,5 @@ export async function revokeProAction(fd: FormData) {
     .update({ plan: "free", plan_status: "active", plan_source: "admin_revoke", plan_renews_at: null })
     .eq("id", parsed.data.id);
   if (error) console.error("revokeProAction failed", { code: error.code, message: error.message });
-  revalidatePath("/admin/users");
+  revalidatePath("/admin/users", "layout"); // the list and each person's page
 }
