@@ -26,16 +26,20 @@ export function describeDevice(ua: string | null, homeScreen: boolean): string {
   return browser ? `${os}, ${browser}` : os;
 }
 
-// Most recently seen first: the last recorded visit or login, whichever is later.
-// People never seen keep the order they came in.
-export function sortBySeen<T extends { id: string }>(
-  people: T[],
-  seen: Map<string, { last_active: string | null; last_login: string | null }>,
-): T[] {
-  const at = (p: T) => {
-    const s = seen.get(p.id);
-    return Math.max(Date.parse(s?.last_active ?? "") || 0, Date.parse(s?.last_login ?? "") || 0);
-  };
+type Seen = { last_active: string | null; last_login: string | null };
+
+// The last recorded visit or login, whichever is later. Visits have only been
+// recorded since 27 December 2026, so a login can be all there is.
+export function lastSeen(s: Seen | undefined): string | null {
+  const login = s?.last_login ?? null;
+  const visit = s?.last_active ?? null;
+  if (!login || !visit) return visit ?? login;
+  return Date.parse(visit) >= Date.parse(login) ? visit : login;
+}
+
+// Most recently seen first. People never seen keep the order they came in.
+export function sortBySeen<T extends { id: string }>(people: T[], seen: Map<string, Seen>): T[] {
+  const at = (p: T) => Date.parse(lastSeen(seen.get(p.id)) ?? "") || 0;
   return [...people].sort((a, b) => at(b) - at(a));
 }
 

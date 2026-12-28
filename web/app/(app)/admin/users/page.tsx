@@ -3,13 +3,13 @@ import type { Route } from "next";
 import { supabaseServer } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/admin";
 import { fmtMoney } from "@/lib/format";
-import { countryName, sortBySeen, timeAgo } from "@/lib/activity";
+import { countryName, lastSeen, sortBySeen, timeAgo } from "@/lib/activity";
 import { userSearchFilter } from "@/lib/user-search";
-import { banUserAction, unbanUserAction, grantProAction, revokeProAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 50;
+const COLUMNS = "md:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]";
 // Visits and logins aren't columns on profiles, so that order is worked out here
 // from the newest 1000 matches. Past that many people, sort in the database.
 const SORT_LIMIT = 1000;
@@ -21,7 +21,6 @@ type ProfileRow = {
   display_name: string | null;
   created_at: string | null;
   is_banned: boolean | null;
-  banned_reason: string | null;
   plan: string | null;
   plan_status: string | null;
 };
@@ -47,7 +46,7 @@ function parseFilter(v: string | string[] | undefined): Filter {
 
 function fmtDate(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString();
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export default async function AdminUsersPage({
@@ -74,7 +73,7 @@ export default async function AdminUsersPage({
   let q = sb
     .from("profiles")
     .select(
-      "id, email, username, display_name, created_at, is_banned, banned_reason, plan, plan_status",
+      "id, email, username, display_name, created_at, is_banned, plan, plan_status",
       { count: "exact" },
     )
     .order("created_at", { ascending: false });
@@ -119,23 +118,31 @@ export default async function AdminUsersPage({
     return `/admin/users?${p}` as Route;
   };
 
-  // Per-user trade counts + P&L via a single rollup query.
+  // Trade counts and P&L, leaving out orders that never opened. Read in pages,
+  // as the database returns at most 1000 rows at a time.
   const ids = users.map((u) => u.id);
   const tradeCountMap = new Map<string, number>();
   const tradePnlMap = new Map<string, number>();
-  if (ids.length > 0) {
-    const { data: tradeRows } = await sb.from("trades").select("user_id, pnl").in("user_id", ids);
+  for (let at = 0; ids.length > 0; at += 1000) {
+    const { data: tradeRows } = await sb
+      .from("trades")
+      .select("user_id, pnl")
+      .in("user_id", ids)
+      .neq("status", "cancelled")
+      .order("id")
+      .range(at, at + 999);
     for (const r of (tradeRows ?? []) as { user_id: string; pnl: number | null }[]) {
       tradeCountMap.set(r.user_id, (tradeCountMap.get(r.user_id) ?? 0) + 1);
       tradePnlMap.set(r.user_id, (tradePnlMap.get(r.user_id) ?? 0) + (r.pnl ?? 0));
     }
+    if ((tradeRows ?? []).length < 1000) break;
   }
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-xl font-semibold text-white">
-          User management
+          Users
         </h1>
         <p className="text-xs text-muted">
           {total} users · page {pageNum} of {totalPages}
@@ -163,18 +170,18 @@ export default async function AdminUsersPage({
         </button>
       </form>
 
-      <div className="flex gap-2">
-        {(["all", "banned", "verified"] as Filter[]).map((f) => (
+      <div className="flex flex-wrap gap-2">
+        {(["all", "verified", "banned"] as Filter[]).map((f) => (
           <Link
             key={f}
             href={href({ filter: f })}
-            className={`rounded-md px-3 py-1.5 text-xs font-medium capitalize ${
+            className={`rounded-md px-3 py-1.5 text-xs font-medium ${
               filter === f
                 ? "bg-gold text-black"
                 : "border border-white/10 bg-panel text-muted hover:text-white"
             }`}
           >
-            {f}
+            {{ all: "All", verified: "Finished setup", banned: "Banned" }[f]}
           </Link>
         ))}
       </div>
@@ -195,154 +202,71 @@ export default async function AdminUsersPage({
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-white/10 bg-panel">
-        <table className="w-full text-sm">
-          <thead className="bg-black/30 text-xs uppercase tracking-wider text-muted">
-            <tr>
-              <th className="px-3 py-2 text-left"></th>
-              <th className="px-3 py-2 text-left">User</th>
-              <th className="px-3 py-2 text-left">Last active</th>
-              <th className="px-3 py-2 text-left">Device</th>
-              <th className="px-3 py-2 text-left">Last login</th>
-              <th className="px-3 py-2 text-left">Email</th>
-              <th className="px-3 py-2 text-right">Trades</th>
-              <th className="px-3 py-2 text-right">P&amp;L</th>
-              <th className="px-3 py-2 text-left">Joined</th>
-              <th className="px-3 py-2 text-left">Status</th>
-              <th className="px-3 py-2 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.length === 0 ? (
-              <tr>
-                <td colSpan={11} className="p-6 text-center text-sm text-muted">
-                  No users match.
-                </td>
-              </tr>
-            ) : (
-              users.map((u) => {
-                const display = u.username || u.display_name || u.email?.split("@")[0] || "Trader";
-                const initial = display.charAt(0).toUpperCase();
-                const banned = !!u.is_banned;
-                const seen = activityMap.get(u.id);
-                const isProUser = u.plan === "pro" && (u.plan_status === "active" || u.plan_status === "comp");
-                return (
-                  <tr key={u.id} className="border-t border-white/5">
-                    <td className="px-3 py-2">
-                      <div
-                        className="flex h-8 w-8 items-center justify-center rounded-full"
-                        style={{ backgroundColor: "#D4AF37", color: "#000", fontWeight: 700, fontSize: 12 }}
-                      >
-                        {initial}
-                      </div>
-                    </td>
-                    <td className="px-3 py-2">
-                      <Link href={`/admin/users/${u.id}` as Route} className="font-medium text-white hover:text-gold">
-                        {display}
-                      </Link>
-                      {u.display_name && u.display_name !== display ? (
-                        <div className="text-xs text-muted">{u.display_name}</div>
-                      ) : null}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-xs text-white">{timeAgo(seen?.last_active ?? null)}</td>
-                    <td className="whitespace-nowrap px-3 py-2 text-xs text-muted">
-                      {seen?.device ?? "—"}
-                      {seen?.device ? (
-                        <div>{[countryName(seen.country), seen.ip].filter(Boolean).join(" · ")}</div>
-                      ) : null}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-xs text-muted">{timeAgo(seen?.last_login ?? null)}</td>
-                    <td className="px-3 py-2 text-xs text-muted">{u.email ?? "—"}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">
-                      {tradeCountMap.get(u.id) ?? 0}
-                    </td>
-                    <td
-                      className={`px-3 py-2 text-right tabular-nums ${
-                        (tradePnlMap.get(u.id) ?? 0) > 0
-                          ? "text-win"
-                          : (tradePnlMap.get(u.id) ?? 0) < 0
-                            ? "text-loss"
-                            : "text-muted"
-                      }`}
-                    >
-                      {fmtMoney(tradePnlMap.get(u.id) ?? 0)}
-                    </td>
-                    <td className="px-3 py-2 text-xs text-muted">{fmtDate(u.created_at)}</td>
-                    <td className="px-3 py-2">
-                      <span
-                        className="rounded px-2 py-0.5 text-[10px] uppercase tracking-wider"
-                        style={{
-                          backgroundColor: banned ? "rgba(239,68,68,0.15)" : "rgba(34,197,94,0.15)",
-                          color: banned ? "#ef4444" : "#22c55e",
-                        }}
-                      >
-                        {banned ? "Banned" : "Active"}
-                      </span>
-                      {isProUser ? (
-                        <span className="ml-1 rounded border border-gold/30 bg-gold/15 px-2 py-0.5 text-[10px] uppercase tracking-wider text-gold">
-                          Pro
+      <div className="overflow-hidden rounded-lg border border-white/10 bg-panel">
+        <div className={`hidden gap-x-4 bg-black/30 px-4 py-2 text-xs text-muted md:grid ${COLUMNS}`}>
+          <span>Person</span>
+          <span>Last seen</span>
+          <span>Device</span>
+          <span className="text-right">Trades</span>
+          <span className="text-right">Joined</span>
+        </div>
+        {users.length === 0 ? (
+          <p className="p-6 text-center text-sm text-muted">No users match.</p>
+        ) : (
+          <ul className="divide-y divide-white/5">
+            {users.map((u) => {
+              const name = u.username || u.display_name;
+              const seen = activityMap.get(u.id);
+              const isPro = u.plan === "pro" && (u.plan_status === "active" || u.plan_status === "comp");
+              const trades = tradeCountMap.get(u.id) ?? 0;
+              const pnl = tradePnlMap.get(u.id) ?? 0;
+              return (
+                <li key={u.id}>
+                  <Link
+                    href={`/admin/users/${u.id}` as Route}
+                    className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 px-4 py-3 text-sm hover:bg-white/5 md:items-center ${COLUMNS}`}
+                  >
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-2">
+                        <span className={`truncate font-medium ${name ? "text-white" : "text-muted"}`}>
+                          {name ?? "Setup not finished"}
                         </span>
-                      ) : null}
-                      {banned && u.banned_reason ? (
-                        <div className="mt-1 text-[10px] text-muted">{u.banned_reason}</div>
-                      ) : null}
-                    </td>
-                    <td className="px-3 py-2 text-right">
-                      <div className="flex justify-end gap-2">
-                        <Link
-                          href={`/admin/users/${u.id}` as Route}
-                          className="rounded border border-white/20 px-2 py-1 text-xs hover:bg-white/5"
-                        >
-                          Activity
-                        </Link>
-                        <Link
-                          href={`/admin/trades?user=${u.id}` as Route}
-                          className="rounded border border-white/20 px-2 py-1 text-xs hover:bg-white/5"
-                        >
-                          Trades
-                        </Link>
-                        <form action={banned ? unbanUserAction : banUserAction}>
-                          <input type="hidden" name="id" value={u.id} />
-                          {!banned ? (
-                            <input
-                              type="hidden"
-                              name="reason"
-                              value="Banned by admin"
-                            />
-                          ) : null}
-                          <button
-                            type="submit"
-                            className={`rounded border px-2 py-1 text-xs ${
-                              banned
-                                ? "border-gold/40 text-gold hover:bg-gold/10"
-                                : "border-loss/40 text-loss hover:bg-loss/10"
-                            }`}
-                          >
-                            {banned ? "Unban" : "Ban"}
-                          </button>
-                        </form>
-                        <form action={isProUser ? revokeProAction : grantProAction}>
-                          <input type="hidden" name="id" value={u.id} />
-                          <button
-                            type="submit"
-                            className={`rounded border px-2 py-1 text-xs ${
-                              isProUser
-                                ? "border-white/20 text-muted hover:bg-white/5"
-                                : "border-gold/40 text-gold hover:bg-gold/10"
-                            }`}
-                          >
-                            {isProUser ? "Revoke Pro" : "Grant Pro"}
-                          </button>
-                        </form>
-                        <ImpersonateButton id={u.id} />
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+                        {isPro ? <Tag className="border-gold/40 text-gold">Pro</Tag> : null}
+                        {u.is_banned ? <Tag className="border-loss/40 text-loss">Banned</Tag> : null}
+                      </p>
+                      <p className="truncate text-xs text-muted">{u.email ?? "No email"}</p>
+                    </div>
+                    <p className="whitespace-nowrap text-right text-white md:text-left">{lastSeen(seen) ? timeAgo(lastSeen(seen)) : "Never"}</p>
+                    <div className="min-w-0 text-xs">
+                      {seen?.device ? (
+                        <>
+                          <p className="truncate text-white">{seen.device}</p>
+                          <p className="truncate text-muted">{countryName(seen.country) ?? "Location unknown"}</p>
+                        </>
+                      ) : (
+                        <p className="text-muted">Device not recorded yet</p>
+                      )}
+                    </div>
+                    <div className="text-right text-xs tabular-nums md:text-sm">
+                      {trades > 0 ? (
+                        <>
+                          <p className="text-white">
+                            {trades}
+                            <span className="md:hidden">{trades === 1 ? " trade" : " trades"}</span>
+                          </p>
+                          <p className={`text-xs ${pnl > 0 ? "text-win" : pnl < 0 ? "text-loss" : "text-muted"}`}>{fmtMoney(pnl)}</p>
+                        </>
+                      ) : (
+                        <p className="text-xs text-muted">No trades</p>
+                      )}
+                    </div>
+                    <p className="hidden whitespace-nowrap text-right text-xs text-muted md:block">{fmtDate(u.created_at)}</p>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
 
       <div className="flex items-center justify-between text-xs text-muted">
@@ -366,23 +290,6 @@ export default async function AdminUsersPage({
   );
 }
 
-function ImpersonateButton({ id }: { id: string }) {
-  // Placeholder. Real impersonation needs the service-role key and is
-  // intentionally not implemented in this client. Logs the intent only.
-  return (
-    <form
-      action={async () => {
-        "use server";
-        console.log(`[admin] impersonate ${id} (not implemented)`);
-      }}
-    >
-      <button
-        type="submit"
-        title="Impersonation not yet available"
-        className="rounded border border-white/10 px-2 py-1 text-xs text-muted opacity-60"
-      >
-        Impersonate
-      </button>
-    </form>
-  );
+function Tag({ className, children }: { className: string; children: React.ReactNode }) {
+  return <span className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] ${className}`}>{children}</span>;
 }
