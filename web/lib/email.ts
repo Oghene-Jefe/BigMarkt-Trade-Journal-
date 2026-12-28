@@ -8,7 +8,7 @@ import { announcementEmail } from "@/lib/announcement-email";
 export const emailReady = () => !!process.env.RESEND_API_KEY;
 export const emailDailyLimit = () => Number(process.env.ANNOUNCEMENT_EMAIL_DAILY_LIMIT) || 80;
 
-const FROM = "BigMarkt <support@bigmarkt.co>";
+const FROM = "BigMarkt <noreply@bigmarkt.co>";
 const BATCH = 100; // Resend's most per call
 const SITE = "https://journal.bigmarkt.co";
 
