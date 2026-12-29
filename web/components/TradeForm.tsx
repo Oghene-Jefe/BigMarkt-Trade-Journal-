@@ -9,6 +9,7 @@ import type { TradeActionState } from "@/app/(app)/actions";
 import CompressedFileInput from "./CompressedFileInput";
 import { findInstrument, ALL_INSTRUMENTS } from "@/lib/pip-values";
 import { returnPctFrom } from "@/lib/return-pct";
+import { missingAnswers } from "@/lib/trade-form-check";
 import { signedPnl, type TradeResult } from "@/lib/signed-pnl";
 import { fmtMoney, fmtPct } from "@/lib/format";
 
@@ -49,7 +50,6 @@ const numText = (n: number | null | undefined) => (n != null ? String(n) : "");
 // and stay folded away until asked for (or already filled in).
 export default function TradeForm({ trade, existingChartUrl, action, submitLabel, accounts, defaultAccountId, accountBalances }: Props) {
   const [state, formAction, pending] = useActionState<TradeActionState, FormData>(action, {});
-  const fe = state.fieldErrors ?? {};
   const formRef = useRef<HTMLFormElement>(null);
 
   // EA-captured and other locked trades have an immutable core — pair, prices,
@@ -74,6 +74,15 @@ export default function TradeForm({ trade, existingChartUrl, action, submitLabel
   const [exitP, setExitP] = useState(numText(trade?.exit_price));
   const [stopLoss, setStopLoss] = useState(numText(trade?.stop_loss));
   const [lotSize, setLotSize] = useState(numText(trade?.lot_size));
+
+  // After a save with something missing, say what, and drop each message as soon
+  // as its question is answered.
+  const [attempts, setAttempts] = useState(0);
+  const [notNumbers, setNotNumbers] = useState<Record<string, string>>({});
+  const missing = locked ? {} : missingAnswers({ pair, direction, result, amount });
+  const shownMissing = attempts > 0 ? missing : {};
+  const fe: Record<string, string | undefined> = { ...state.fieldErrors, ...notNumbers, ...shownMissing };
+  const incomplete = Object.keys(shownMissing).length > 0;
 
   // Until the trader changes the result or amount, a saved trade posts exactly
   // the P&L it already had.
@@ -145,17 +154,29 @@ export default function TradeForm({ trade, existingChartUrl, action, submitLabel
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
+    // Something typed that isn't a number would otherwise be saved as blank.
+    const bad: Record<string, string> = {};
+    e.currentTarget.querySelectorAll<HTMLInputElement>('input[type="number"]').forEach((el) => {
+      if (el.validity.badInput) bad[el.name || "pnl"] = "Enter a number.";
+    });
+    setNotNumbers(bad);
+    if (Object.keys(missing).length > 0 || Object.keys(bad).length > 0) {
+      setAttempts((n) => n + 1);
+      return;
+    }
+    setAttempts(0);
     const fd = new FormData(e.currentTarget);
     startTransition(() => formAction(fd));
   }
 
-  // A problem inside a folded section would be invisible, so unfold it.
+  // Bring the first problem into view, unfolding its section if need be.
   useEffect(() => {
     formRef.current?.querySelectorAll("[data-field-error]").forEach((el) => {
       const section = el.closest("details");
       if (section) section.open = true;
     });
-  }, [state]);
+    formRef.current?.querySelector("[data-field-error]")?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [state, attempts]);
 
   const hasPrices = trade != null && [trade.entry_price, trade.exit_price, trade.stop_loss, trade.take_profit, trade.lot_size].some((v) => v != null);
   const visibilityOptions =
@@ -168,10 +189,7 @@ export default function TradeForm({ trade, existingChartUrl, action, submitLabel
       ref={formRef}
       action={formAction}
       onSubmit={onSubmit}
-      onInvalidCapture={(e) => {
-        const section = (e.target as HTMLElement).closest("details");
-        if (section) section.open = true;
-      }}
+      noValidate
       className="mx-auto max-w-2xl space-y-5 rounded-lg bg-panel p-4 sm:p-6"
     >
       {locked ? (
@@ -369,7 +387,13 @@ export default function TradeForm({ trade, existingChartUrl, action, submitLabel
         <FieldError text={fe.visibility} />
       </label>
 
-      {state.error ? <p role="alert" className="text-sm text-loss">{state.error}</p> : null}
+      {incomplete || Object.keys(notNumbers).length > 0 ? (
+        <p role="alert" className="text-sm text-loss">
+          Not saved yet. {Object.values({ ...notNumbers, ...shownMissing }).join(" ")}
+        </p>
+      ) : state.error ? (
+        <p role="alert" className="text-sm text-loss">{state.error}</p>
+      ) : null}
 
       <div className="flex items-center justify-end gap-2 pt-1">
         <Link

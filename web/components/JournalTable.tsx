@@ -56,6 +56,7 @@ export default function JournalTable({
               <tr
                 key={t.id}
                 className="border-t border-white/5 cursor-pointer hover:bg-white/[0.02] transition-colors"
+                onMouseEnter={() => router.prefetch(`/journal/${t.id}`)}
                 onClick={() => router.push(`/journal/${t.id}`)}
               >
                 <td className="px-3 py-2 text-muted">{fmtDateTime((t as any).open_time ?? t.created_at)}</td>
