@@ -27,7 +27,7 @@ export default function PrivacyPage() {
         </Link>
 
         <h1 className="mt-8 font-display text-4xl tracking-wider text-gold">Privacy Policy</h1>
-        <p className="mt-2 text-sm text-muted">Last updated: 27 December 2026</p>
+        <p className="mt-2 text-sm text-muted">Last updated: 31 December 2026</p>
 
         <div className="mt-12 space-y-10 text-white/80">
 
@@ -156,6 +156,14 @@ export default function PrivacyPage() {
                   <strong className="text-white">Email and communication providers</strong>{" "}
                   — to handle messages you send us, to send you notifications and
                   emails, and to alert our team when you contact support or use BigMarkt.
+                </span>
+              </li>
+              <li className="flex gap-3">
+                <span className="mt-1 text-gold">•</span>
+                <span>
+                  <strong className="text-white">A market price provider</strong>{" "}
+                  — when you open Markets, your device gets live prices straight from Deriv,
+                  which sees your IP address and the markets you follow, but not who you are.
                 </span>
               </li>
             </ul>
