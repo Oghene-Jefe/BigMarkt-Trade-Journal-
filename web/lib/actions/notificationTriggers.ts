@@ -48,17 +48,3 @@ export async function notifyTradeApproved(
     `Your ${pair} trade has been verified and approved.`,
   );
 }
-
-export async function notifyChallengeBadge(
-  sb: SupabaseClient,
-  userId: string,
-  badgeName: string,
-): Promise<void> {
-  await createNotification(
-    sb,
-    userId,
-    "challenge_badge",
-    "Badge Earned",
-    `You earned the ${badgeName} badge. Keep it up!`,
-  );
-}

@@ -94,18 +94,6 @@ export const balanceResetSchema = z.object({
 });
 export type BalanceResetInput = z.infer<typeof balanceResetSchema>;
 
-export const challengeSchema = z.object({
-  goal_type: z.string().min(1).max(40).transform((s) => s.trim()),
-  goal_target: z.number().finite().positive(),
-  start_date: z.string().date(),
-  end_date: z.string().date(),
-}).refine((v) => v.end_date >= v.start_date, {
-  message: "End date must be on or after start date",
-  path: ["end_date"],
-});
-export type ChallengeInput = z.infer<typeof challengeSchema>;
-
-export const challengeStatus = z.enum(["active", "completed", "failed", "abandoned"]);
 export const exchangeEnvironment = z.enum(["mainnet", "testnet"]);
 
 export const connectBybitSchema = z.object({

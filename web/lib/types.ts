@@ -105,23 +105,6 @@ export type BalanceResetRow = {
   created_at: string;
 };
 
-export type ChallengeRow = {
-  id: string;
-  user_id: string;
-  goal_type: string | null;
-  goal_target: number | null;
-  start_date: string | null;
-  end_date: string | null;
-  status: "active" | "completed" | "failed" | "abandoned" | null;
-  current_streak: number | null;
-  longest_streak: number | null;
-  badge_earned: string | null;
-  last_trade_date: string | null;
-  streak_broken_at: string | null;
-  created_at: string;
-  completed_at: string | null;
-};
-
 export type ProfileRow = {
   id: string;
   email: string | null;

@@ -149,7 +149,7 @@ export default async function MePage() {
           label="Trading rules"
           hint="Your Trading Constitution: get flagged when you break a rule"
         />
-        <Row href="/challenges" Icon={Flame} label="Challenges" hint="Build a journaling streak" />
+        <Row href="/challenges" Icon={Flame} label="Challenges" hint="Grow an account, pass a prop challenge, build a streak" />
       </Group>
 
       <Group title="App">
