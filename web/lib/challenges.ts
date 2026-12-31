@@ -4,9 +4,10 @@
 // bigmarkt-mobile/src/lib/challenges.ts. Days are UTC on both.
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type ChallengeKind = "streak" | "rules" | "profit";
+export type ChallengeKind = "grow" | "streak" | "rules" | "profit";
 
 export const CHALLENGE_KINDS: { kind: ChallengeKind; title: string; hint: string }[] = [
+  { kind: "grow", title: "Grow my account", hint: "Turn a small balance into a big one, level by level. Each win raises the next trade." },
   { kind: "streak", title: "Journal every day", hint: "Add a trade each weekday. Weekends off don't count against you." },
   { kind: "rules", title: "Follow my rules", hint: "Take trades in a row without breaking your trading rules." },
   { kind: "profit", title: "Reach a profit", hint: "Make a set amount before a date you choose." },
@@ -36,10 +37,16 @@ export type ChallengeRecord = {
   end_date: string | null;
   status: string | null;
   broker_account_id: string | null;
+  // "grow" only
+  start_amount: number | null;
+  risk_pct: number | null;
+  reward_ratio: number | null;
 };
 
 export type ChallengeTrade = {
   id: string;
+  pair: string | null;
+  challenge_id: string | null;
   created_at: string;
   close_time: string | null;
   pnl: number | null;
@@ -56,6 +63,115 @@ const DAY = 86_400_000;
 const dayOf = (iso: string) => new Date(iso).toISOString().slice(0, 10);
 export const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);
 const isWeekend = (day: string) => [0, 6].includes(new Date(day).getUTCDay());
+
+// ---- Grow my account ------------------------------------------------------
+// Risk a fixed % of the balance on each trade, for a fixed reward. Every win
+// from the start of a level reaches the next one. The level always matches the
+// balance, so a loss drops back and a big win skips ahead.
+
+const cents = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+export const fmtCash = (n: number) =>
+  `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+// What someone typed: "1,000", "$20", or a decimal comma from a phone keyboard.
+export function readAmount(text: string): number {
+  const t = text.replace(/[\s$%]/g, "");
+  if (!t) return NaN;
+  if (t.includes(".") || /^\d{1,3}(,\d{3})+$/.test(t)) return Number(t.replace(/,/g, ""));
+  return Number(t.replace(",", "."));
+}
+
+export type GrowPlan = { start: number; riskPct: number; ratio: number; target: number };
+export type GrowLevel = { level: number; start: number; risk: number; aim: number; end: number };
+
+export const REWARD_RATIOS = [1, 2, 3];
+const MAX_LEVELS = 100;
+
+function growStep(balance: number, p: GrowPlan) {
+  const risk = cents((balance * p.riskPct) / 100);
+  return { risk, aim: Math.min(cents((balance * p.riskPct * p.ratio) / 100), cents(p.target - balance)) };
+}
+
+// Every level from the start to the target, or what's wrong with the plan.
+export function growLevels(p: GrowPlan): { levels: GrowLevel[] } | { error: string } {
+  if (!(p.start >= 1 && p.start <= 1_000_000)) return { error: "Enter a starting amount of $1 or more." };
+  if (!(p.target > p.start && p.target <= 1_000_000_000)) return { error: "Your target needs to be more than your starting amount." };
+  if (!(p.riskPct >= 0.5 && p.riskPct <= 50)) return { error: "Enter a risk between 0.5% and 50%." };
+  if (!(p.ratio >= 0.5 && p.ratio <= 20)) return { error: "Enter a reward between 0.5 and 20." };
+  const levels: GrowLevel[] = [];
+  let start = cents(p.start);
+  while (start < p.target) {
+    const { risk, aim } = growStep(start, p);
+    if (levels.length === MAX_LEVELS || risk <= 0 || aim <= 0) {
+      return { error: `That would take more than ${MAX_LEVELS} levels. Try a lower target, or a higher risk or reward.` };
+    }
+    const end = cents(start + aim);
+    levels.push({ level: levels.length + 1, start, risk, aim, end });
+    start = end;
+  }
+  return { levels };
+}
+
+export type GrowResult = { id: string; pair: string | null; pnl: number; from: number; to: number; balance: number };
+export type GrowProgress = {
+  levels: GrowLevel[];
+  balance: number;
+  level: number;
+  risk: number; // for the next trade, from the balance now
+  aim: number;
+  nextAt: number; // balance that completes this level
+  results: GrowResult[]; // oldest first
+  message: string;
+};
+
+export function growProgress(c: ChallengeRecord, trades: ChallengeTrade[]): ChallengeProgress & { grow: GrowProgress } {
+  const plan = { start: Number(c.start_amount), riskPct: Number(c.risk_pct), ratio: Number(c.reward_ratio), target: c.goal_target };
+  const made = growLevels(plan);
+  const levels = "levels" in made ? made.levels : [];
+  const levelAt = (b: number) => Math.max(1, levels.filter((l) => l.start <= b).length);
+
+  let balance = cents(plan.start);
+  let best = balance;
+  let doneOn: string | null = null;
+  const results: GrowResult[] = [];
+  const mine = trades
+    .filter((t) => t.challenge_id === c.id && t.status !== "cancelled" && t.pnl != null)
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+  const spent = () => cents((balance * plan.riskPct) / 100) <= 0;
+  for (const t of mine) {
+    const from = levelAt(balance);
+    balance = cents(balance + Number(t.pnl));
+    best = Math.max(best, balance);
+    results.push({ id: t.id, pair: t.pair, pnl: Number(t.pnl), from, to: levelAt(balance), balance });
+    if (balance >= plan.target) doneOn = dayOf(t.created_at);
+    if (doneOn || spent()) break;
+  }
+
+  const level = levelAt(balance);
+  const nextAt = levels[level - 1]?.end ?? plan.target;
+  const state: ChallengeState = doneOn ? "done" : c.status === "abandoned" ? "stopped" : spent() ? "missed" : "active";
+  const { risk, aim } = doneOn ? { risk: 0, aim: 0 } : growStep(Math.max(0, balance), plan);
+  return {
+    state,
+    value: balance,
+    best,
+    doneOn,
+    grow: { levels, balance, level, risk, aim, nextAt, results, message: growMessage(results.at(-1), levels.length, balance, nextAt) },
+  };
+}
+
+function growMessage(last: GrowResult | undefined, count: number, balance: number, nextAt: number): string {
+  if (!last) return "";
+  const { from, to, pnl } = last;
+  if (to > from + 1) return `Big win! You skip ahead to level ${to}.`;
+  if (to > from) return `Level ${from} done. Go to level ${to}.`;
+  if (to < from) return `That loss takes you back to level ${to}.`;
+  if (pnl > 0) {
+    const left = fmtCash(cents(nextAt - balance));
+    return `Good win, but below the target. ${left} more ${to === count ? "finishes the challenge" : `gets you to level ${to + 1}`}.`;
+  }
+  return pnl < 0 ? `Repeat level ${to}. Your risk is adjusted to your balance.` : `Break even. Repeat level ${to}.`;
+}
 
 export function challengeProgress(
   c: ChallengeRecord,
@@ -105,7 +221,7 @@ export function challengeProgress(
   return { state, value, best, doneOn };
 }
 
-export type ChallengeView = ChallengeRecord & { progress: ChallengeProgress; accountLabel: string | null };
+export type ChallengeView = ChallengeRecord & { progress: ChallengeProgress; grow: GrowProgress | null; accountLabel: string | null };
 
 const PAGE = 1000;
 
@@ -116,7 +232,7 @@ export async function loadChallenges(
   const [ch, con, acc] = await Promise.all([
     sb
       .from("challenges")
-      .select("id, kind, goal_target, start_date, end_date, status, broker_account_id")
+      .select("id, kind, goal_target, start_date, end_date, status, broker_account_id, start_amount, risk_pct, reward_ratio")
       .eq("user_id", userId)
       .order("created_at", { ascending: false }),
     sb.from("trading_constitutions").select("is_active").eq("user_id", userId).maybeSingle(),
@@ -132,7 +248,7 @@ export async function loadChallenges(
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await sb
       .from("trades")
-      .select("id, created_at, close_time, pnl, status, capture_source, visibility, broker_account_id")
+      .select("id, pair, challenge_id, created_at, close_time, pnl, status, capture_source, visibility, broker_account_id")
       .eq("user_id", userId)
       .or(`created_at.gte.${since},close_time.gte.${since}`)
       .order("id")
@@ -153,19 +269,23 @@ export async function loadChallenges(
   const today = new Date().toISOString().slice(0, 10);
   return {
     hasRules,
-    challenges: records.map((c) => ({
-      ...c,
-      goal_target: Number(c.goal_target),
-      accountLabel: accounts.length > 1 ? (accounts.find((a) => a.id === c.broker_account_id)?.label ?? null) : null,
-      progress: challengeProgress({ ...c, goal_target: Number(c.goal_target) }, trades, broken, today),
-    })),
+    challenges: records.map((raw) => {
+      const c = { ...raw, goal_target: Number(raw.goal_target) };
+      const { grow, ...progress } = c.kind === "grow" ? growProgress(c, trades) : { ...challengeProgress(c, trades, broken, today), grow: null };
+      return {
+        ...c,
+        progress,
+        grow,
+        accountLabel: accounts.length > 1 ? (accounts.find((a) => a.id === c.broker_account_id)?.label ?? null) : null,
+      };
+    }),
   };
 }
 
 // The row to save, or what's wrong. The database lets people write only their own.
 export function newChallengeRow(
   userId: string,
-  input: { kind: ChallengeKind; target: number; days?: number; accountId?: string | null },
+  input: { kind: ChallengeKind; target: number; days?: number; accountId?: string | null; start?: number; riskPct?: number; ratio?: number },
 ): { row: Record<string, unknown> } | { error: string } {
   const { kind, target } = input;
   const start = new Date().toISOString().slice(0, 10);
@@ -177,6 +297,22 @@ export function newChallengeRow(
     start_date: start,
     status: "active",
   };
+  if (kind === "grow") {
+    const plan = { start: input.start ?? NaN, riskPct: input.riskPct ?? NaN, ratio: input.ratio ?? NaN, target };
+    const made = growLevels(plan);
+    if ("error" in made) return made;
+    return {
+      row: {
+        ...base,
+        goal_target: cents(target),
+        start_amount: cents(plan.start),
+        risk_pct: plan.riskPct,
+        reward_ratio: plan.ratio,
+        end_date: null,
+        broker_account_id: input.accountId ?? null,
+      },
+    };
+  }
   if (kind === "profit") {
     if (!Number.isFinite(target) || target <= 0 || target > 1_000_000_000) return { error: "Enter how much you want to make." };
     if (!PROFIT_DAYS.some((d) => d.value === input.days)) return { error: "Choose how long you want to take." };
@@ -185,4 +321,36 @@ export function newChallengeRow(
   const options = kind === "streak" ? STREAK_TARGETS : kind === "rules" ? RULES_TARGETS : [];
   if (!options.some((o) => o.value === target)) return { error: "Choose a target." };
   return { row: { ...base, end_date: null, broker_account_id: null } };
+}
+
+export type GrowOutcome = "WIN" | "LOSS" | "BE";
+
+// One result entered on a "grow" challenge, as the journal trade it's saved as.
+export function growTradeRow(
+  userId: string,
+  c: { id: string; accountId: string | null },
+  input: { pair: string; direction: string; outcome: string; amount: number },
+): { row: Record<string, unknown> } | { error: string } {
+  const pair = input.pair.trim().toUpperCase();
+  const { direction, outcome, amount } = input;
+  if (!pair || pair.length > 20) return { error: "Enter what you traded." };
+  if (direction !== "BUY" && direction !== "SELL") return { error: "Choose Buy or Sell." };
+  if (outcome !== "WIN" && outcome !== "LOSS" && outcome !== "BE") return { error: "Choose Won, Lost or Break even." };
+  if (outcome !== "BE" && !(amount >= 0.01 && amount <= 1_000_000_000)) return { error: "Enter how much you won or lost." };
+  if (!c.accountId) return { error: "Choose an account first." };
+  return {
+    row: {
+      user_id: userId,
+      broker_account_id: c.accountId,
+      challenge_id: c.id,
+      pair,
+      direction,
+      result: outcome,
+      pnl: outcome === "BE" ? 0 : outcome === "WIN" ? cents(amount) : -cents(amount),
+      visibility: "private",
+      trade_visibility: "private",
+      source: "manual",
+      verified: false,
+    },
+  };
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useActionState, useState } from "react";
 import { CHALLENGE_KINDS, PROFIT_DAYS, RULES_TARGETS, STREAK_TARGETS, type ChallengeKind } from "@/lib/challenges";
+import GrowSetup from "./GrowSetup";
 import { createChallengeAction, type ChallengeActionState } from "./actions";
 
 // Pick a challenge, pick a target, start.
@@ -20,7 +21,7 @@ export default function NewChallengeForm({ running, hasRules }: { running: Chall
     <form action={formAction} className="space-y-4 rounded-lg border border-white/10 bg-panel p-4">
       <fieldset>
         <legend className="mb-2 text-sm font-medium text-white">Start a challenge</legend>
-        <div className="grid gap-2 md:grid-cols-3">
+        <div className="grid gap-2 sm:grid-cols-2">
           {CHALLENGE_KINDS.map((k) => {
             const busy = running.includes(k.kind);
             return (
@@ -53,6 +54,7 @@ export default function NewChallengeForm({ running, hasRules }: { running: Chall
           <Link href={"/constitution" as Route} className="text-gold hover:underline">Set your rules</Link>
         </p>
       ) : null}
+      {kind === "grow" ? <GrowSetup /> : null}
       {kind === "streak" ? <Options key="streak" legend="How many days in a row?" name="target" options={STREAK_TARGETS} /> : null}
       {kind === "rules" && hasRules ? <Options key="rules" legend="How many trades in a row?" name="target" options={RULES_TARGETS} /> : null}
       {kind === "profit" ? (
