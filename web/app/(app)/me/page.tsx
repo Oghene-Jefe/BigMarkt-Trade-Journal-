@@ -10,7 +10,6 @@ import {
   ChevronRight,
   Eye,
   Flame,
-  Globe,
   Headset,
   LogOut,
   Pencil,
@@ -52,7 +51,7 @@ const ADMIN_LINKS: { href: string; label: string }[] = [
   { href: "/admin/broadcast", label: "Broadcast" },
 ];
 
-// Everything that isn't Home, Journal or Markets, grouped like the mobile
+// Everything that isn't Home, Journal or Community, grouped like the mobile
 // app's Me tab. Pages keep their own server-side gates; hiding the admin and
 // support rows here is only tidiness.
 export default async function MePage() {
@@ -133,7 +132,6 @@ export default async function MePage() {
           label="Automatic trade visibility"
           hint="Show or hide MT5 trades on your public page"
         />
-        <Row href="/feed" Icon={Globe} label="Community" hint="Other traders and the leaderboard" />
         <Row
           href="/following"
           Icon={Users}
@@ -151,7 +149,7 @@ export default async function MePage() {
           label="Trading rules"
           hint="Your Trading Constitution: get flagged when you break a rule"
         />
-        <Row href="/challenges" Icon={Flame} label="Challenges" hint="Set a goal for journaling, rules or profit" />
+        <Row href="/challenges" Icon={Flame} label="Challenges" hint="Grow an account, pass a prop challenge, build a streak" />
       </Group>
 
       <Group title="App">

@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, BookOpen, ChartLine, User, type LucideIcon } from "lucide-react";
+import { Home, BookOpen, Users, User, type LucideIcon } from "lucide-react";
 import { MAIN_NAV, activeNavKey, type NavKey } from "@/lib/nav";
 
 const ICONS: Record<NavKey, LucideIcon> = {
   home: Home,
   journal: BookOpen,
-  markets: ChartLine,
+  community: Users,
   me: User,
 };
 

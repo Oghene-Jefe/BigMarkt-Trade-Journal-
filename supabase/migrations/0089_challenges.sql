@@ -1,33 +1,14 @@
--- 0089_markets_and_challenges.sql
--- 1. market_watchlists: the markets a person follows on the Markets page, in
---    their order. One row each, so saving the list is a single upsert. Ids come
---    from web/lib/markets.ts. No prices are stored.
--- 2. challenges: what kind of goal it is, and which account a profit goal
+-- 0089_challenges.sql
+-- 1. challenges: what kind of goal it is, and which account a profit goal
 --    counts. Progress is worked out from the trades, so the old streak columns
 --    are no longer written. Existing rows are dollar goals.
 --    'grow' compounds a small balance to a target (goal_target) level by level:
 --    start_amount, the % risked per trade and the reward for each 1 risked.
 --    'prop' is a prop firm challenge: the same, but the risk is a % of
 --    start_amount, and it fails at max_loss_pct below start_amount.
--- 3. trades.challenge_id: the trades that count for a 'grow' or 'prop' challenge. Its
+-- 2. trades.challenge_id: the trades that count for a 'grow' or 'prop' challenge. Its
 --    balance is start_amount plus their results. Deleting a challenge keeps them.
 -- Applied MANUALLY in the Supabase SQL Editor (never `supabase db push`).
-
-create table if not exists public.market_watchlists (
-  user_id    uuid        primary key references public.profiles(id) on delete cascade,
-  symbols    text[]      not null default '{}'
-             check (cardinality(symbols) <= 30 and array_to_string(symbols, ',', '') ~ '^([A-Z0-9]{2,15}(,[A-Z0-9]{2,15})*)?$'),
-  updated_at timestamptz not null default now()
-);
-alter table public.market_watchlists enable row level security;
-revoke all on public.market_watchlists from anon, authenticated;
-grant select, insert, update, delete on public.market_watchlists to authenticated;
-
-drop policy if exists market_watchlists_self on public.market_watchlists;
-create policy market_watchlists_self on public.market_watchlists
-  for all to authenticated
-  using (user_id = (select auth.uid()))
-  with check (user_id = (select auth.uid()));
 
 alter table public.challenges
   add column if not exists kind text not null default 'profit' check (kind in ('streak', 'rules', 'profit', 'grow', 'prop')),

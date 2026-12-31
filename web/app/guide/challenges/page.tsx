@@ -37,7 +37,7 @@ export default function ChallengesPage() {
         profit target and maximum loss your firm sets. It doesn&apos;t track daily loss limits, so check your firm&apos;s own rules too.
       </p>
 
-      <GuideNext href="/guide/markets" label="Markets" />
+      <GuideNext href="/guide/dashboard-analytics" label="Dashboard Analytics" />
     </article>
   );
 }
