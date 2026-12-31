@@ -186,20 +186,21 @@ export function growProgress(c: ChallengeRecord, trades: ChallengeTrade[]): Chal
     value: balance,
     best,
     doneOn,
-    grow: { levels, balance, level, risk, aim, nextAt, failAt, results, message: growMessage(results.at(-1), levels.length, balance, nextAt, failAt != null) },
+    grow: { levels, balance, level, risk, aim, nextAt, failAt, results, message: growMessage(results.at(-1), levels, balance, nextAt, failAt != null) },
   };
 }
 
-function growMessage(last: GrowResult | undefined, count: number, balance: number, nextAt: number, fixed: boolean): string {
+function growMessage(last: GrowResult | undefined, levels: GrowLevel[], balance: number, nextAt: number, fixed: boolean): string {
   if (!last) return "";
   const { from, to, pnl } = last;
-  if (to > from + 1) return `Big win! You skip ahead to level ${to}.`;
-  if (to > from) return `Level ${from} done. Go to level ${to}.`;
+  const left = `${fmtCash(cents(nextAt - balance))} more ${to === levels.length ? "finishes the challenge" : `gets you to level ${to + 1}`}`;
+  // Moved up, but the win didn't land exactly on the start of a level: say how
+  // far into it they are, or it reads as if they should be one level higher.
+  const partway = balance > (levels[to - 1]?.start ?? 0);
+  if (to > from + 1) return `Big win! You skip ahead to level ${to}${partway ? `, and ${left}` : ""}.`;
+  if (to > from) return `Level ${from} done. ${partway ? `You're on level ${to}, and ${left}` : `Go to level ${to}`}.`;
   if (to < from) return `That loss takes you back to level ${to}.`;
-  if (pnl > 0) {
-    const left = fmtCash(cents(nextAt - balance));
-    return `Good win, but below the target. ${left} more ${to === count ? "finishes the challenge" : `gets you to level ${to + 1}`}.`;
-  }
+  if (pnl > 0) return `Good win, but below the target. ${left}.`;
   return pnl < 0 ? `Repeat level ${to}. ${fixed ? "Your risk stays the same." : "Your risk is adjusted to your balance."}` : `Break even. Repeat level ${to}.`;
 }
 

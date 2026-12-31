@@ -110,7 +110,15 @@ describe("grow my account", () => {
   });
   it("stays when a win is below the target and skips when well above", () => {
     expect(after(5).grow).toMatchObject({ level: 1, message: "Good win, but below the target. $3.00 more gets you to level 2." });
-    expect(after(40).grow).toMatchObject({ level: 4, message: "Big win! You skip ahead to level 4." });
+    expect(after(40).grow).toMatchObject({ level: 4, message: "Big win! You skip ahead to level 4, and $16.83 more gets you to level 5." });
+    expect(after(34.88).grow.message).toBe("Big win! You skip ahead to level 4.");
+  });
+  it("says how far into a level a win lands", () => {
+    const own = { ...c, goal_target: 10000, risk_pct: 25 };
+    expect(growProgress(own, [trade("2026-12-07", { pnl: 24, challenge_id: "c" })]).grow).toMatchObject({
+      level: 2, balance: 44, risk: 11, aim: 22, nextAt: 45,
+      message: "Level 1 done. You're on level 2, and $1.00 more gets you to level 3.",
+    });
   });
   it("ends when the money is gone, and ignores later trades", () => {
     expect(after(-20, 500)).toMatchObject({ state: "missed", value: 0 });
