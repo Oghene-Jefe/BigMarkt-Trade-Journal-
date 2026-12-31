@@ -30,7 +30,7 @@ export default function GrowCard({ c, grow }: { c: ChallengeView; grow: GrowProg
         <Fact label="Balance" value={fmtCash(balance)} />
         <Fact label="Risk this trade" value={fmtCash(risk)} tone="text-loss" />
         <Fact label="Profit target" value={`+${fmtCash(aim)}`} tone="text-win" />
-        <Fact label={level === levels.length ? "Finish at" : `Level ${level + 1} at`} value={fmtCash(nextAt)} />
+        <Fact label={level === levels.length ? "Needed to finish" : `Needed for level ${level + 1}`} value={fmtCash(nextAt)} />
         {failAt != null ? <Fact label="Fails at" value={fmtCash(failAt)} /> : null}
       </dl>
 
@@ -52,7 +52,7 @@ export default function GrowCard({ c, grow }: { c: ChallengeView; grow: GrowProg
           <p className="mt-1 text-xs text-muted">Made a mistake? Edit or delete the trade in your Journal and this updates.</p>
         </div>
       ) : null}
-      <GrowLevels levels={levels} current={level} />
+      <GrowLevels levels={levels} now={{ level, start: balance, risk, aim }} />
     </div>
   );
 }
