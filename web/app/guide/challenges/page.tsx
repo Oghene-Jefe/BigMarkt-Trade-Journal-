@@ -8,7 +8,7 @@ export default function ChallengesPage() {
     <article>
       <GuideTitle>Challenges</GuideTitle>
       <GuideLead>
-        Grow a small balance level by level, journal every day, follow your rules, or reach a profit.
+        Grow a small balance level by level, practise a prop firm challenge, journal every day, follow your rules, or reach a profit.
       </GuideLead>
 
       <GuideSteps
@@ -30,6 +30,12 @@ export default function ChallengesPage() {
           <>Reach the target and you move up a level. Win less and you stay. Lose and you go back to the level that matches your balance</>,
         ]}
       />
+
+      <GuideH2>Pass a prop firm challenge</GuideH2>
+      <p className="text-sm text-muted">
+        Works the same way, but the risk never grows. On a $100,000 account at 1%, every trade risks $1,000. Enter the
+        profit target and maximum loss your firm sets. It doesn&apos;t track daily loss limits, so check your firm&apos;s own rules too.
+      </p>
 
       <GuideNext href="/guide/markets" label="Markets" />
     </article>

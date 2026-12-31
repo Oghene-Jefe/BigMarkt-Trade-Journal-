@@ -3,7 +3,7 @@ import { challengeProgress, growLevels, growProgress, growTradeRow, newChallenge
 
 const challenge = (o: Partial<ChallengeRecord>): ChallengeRecord => ({
   id: "c", kind: "streak", goal_target: 5, start_date: "2026-12-07", end_date: null, status: "active", broker_account_id: null,
-  start_amount: null, risk_pct: null, reward_ratio: null, ...o,
+  start_amount: null, risk_pct: null, reward_ratio: null, max_loss_pct: null, ...o,
 }); // 7 December 2026 is a Monday
 let n = 0;
 const trade = (day: string, o: Partial<ChallengeTrade> = {}): ChallengeTrade => ({
@@ -136,5 +136,36 @@ describe("grow my account", () => {
   it("reads typed amounts", () => {
     expect(["1,000", "$20", "7,84", "1,500.50", "20%", "10000"].map(readAmount)).toEqual([1000, 20, 7.84, 1500.5, 20, 10000]);
     expect(readAmount("")).toBeNaN();
+  });
+});
+
+describe("prop firm challenge", () => {
+  const c = challenge({ kind: "prop", goal_target: 110000, start_amount: 100000, risk_pct: 1, reward_ratio: 2, max_loss_pct: 10 });
+  const after = (...pnl: number[]) =>
+    growProgress(c, pnl.map((p, i) => trade(`2026-12-${String(i + 7).padStart(2, "0")}`, { pnl: p, challenge_id: "c" })));
+
+  it("saves the target as a balance", () => {
+    expect(newChallengeRow("u", { kind: "prop", target: 10, start: 100000, riskPct: 1, ratio: 2, maxLossPct: 10 })).toMatchObject({
+      row: { kind: "prop", goal_target: 110000, max_loss_pct: 10, risk_pct: 1 },
+    });
+  });
+  it("needs a target and a loss limit that make sense", () => {
+    const ok = { kind: "prop" as const, target: 10, start: 100000, riskPct: 1, ratio: 2, maxLossPct: 10 };
+    for (const bad of [{ target: 0 }, { maxLossPct: undefined }, { maxLossPct: 0.5 }]) expect(newChallengeRow("u", { ...ok, ...bad })).toHaveProperty("error");
+  });
+  it("keeps the risk the same at every level", () => {
+    const { grow } = after();
+    expect(grow.levels).toHaveLength(5);
+    expect(grow.levels.every((l) => l.risk === 1000 && l.aim === 2000)).toBe(true);
+    expect(after(2000, 2000).grow).toMatchObject({ level: 3, risk: 1000, aim: 2000, failAt: 90000 });
+    expect(after(-1000).grow).toMatchObject({ balance: 99000, level: 1, risk: 1000, aim: 2000, message: "Repeat level 1. Your risk stays the same." });
+  });
+  it("drops back a level after a loss", () => {
+    expect(after(2000, 2000, -1000).grow).toMatchObject({ balance: 103000, level: 2 });
+  });
+  it("passes at the target and fails at the limit", () => {
+    expect(after(2000, 2000, 2000, 2000, 2000)).toMatchObject({ state: "done", value: 110000 });
+    expect(after(...Array(9).fill(-1000)).state).toBe("active");
+    expect(after(...Array(10).fill(-1000)).state).toBe("missed");
   });
 });

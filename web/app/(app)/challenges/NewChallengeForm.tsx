@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { useActionState, useState } from "react";
-import { CHALLENGE_KINDS, PROFIT_DAYS, RULES_TARGETS, STREAK_TARGETS, type ChallengeKind } from "@/lib/challenges";
+import { CHALLENGE_KINDS, hasLevels, PROFIT_DAYS, RULES_TARGETS, STREAK_TARGETS, type ChallengeKind } from "@/lib/challenges";
 import GrowSetup from "./GrowSetup";
 import { createChallengeAction, type ChallengeActionState } from "./actions";
 
@@ -54,7 +54,7 @@ export default function NewChallengeForm({ running, hasRules }: { running: Chall
           <Link href={"/constitution" as Route} className="text-gold hover:underline">Set your rules</Link>
         </p>
       ) : null}
-      {kind === "grow" ? <GrowSetup /> : null}
+      {kind && hasLevels(kind) ? <GrowSetup key={kind} kind={kind} /> : null}
       {kind === "streak" ? <Options key="streak" legend="How many days in a row?" name="target" options={STREAK_TARGETS} /> : null}
       {kind === "rules" && hasRules ? <Options key="rules" legend="How many trades in a row?" name="target" options={RULES_TARGETS} /> : null}
       {kind === "profit" ? (

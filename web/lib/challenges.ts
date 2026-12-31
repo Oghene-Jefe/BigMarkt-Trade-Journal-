@@ -4,10 +4,11 @@
 // bigmarkt-mobile/src/lib/challenges.ts. Days are UTC on both.
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type ChallengeKind = "grow" | "streak" | "rules" | "profit";
+export type ChallengeKind = "grow" | "prop" | "streak" | "rules" | "profit";
 
 export const CHALLENGE_KINDS: { kind: ChallengeKind; title: string; hint: string }[] = [
   { kind: "grow", title: "Grow my account", hint: "Turn a small balance into a big one, level by level. Each win raises the next trade." },
+  { kind: "prop", title: "Pass a prop firm challenge", hint: "Risk the same amount on every trade until you reach the profit target." },
   { kind: "streak", title: "Journal every day", hint: "Add a trade each weekday. Weekends off don't count against you." },
   { kind: "rules", title: "Follow my rules", hint: "Take trades in a row without breaking your trading rules." },
   { kind: "profit", title: "Reach a profit", hint: "Make a set amount before a date you choose." },
@@ -37,10 +38,11 @@ export type ChallengeRecord = {
   end_date: string | null;
   status: string | null;
   broker_account_id: string | null;
-  // "grow" only
+  // "grow" and "prop" only
   start_amount: number | null;
   risk_pct: number | null;
   reward_ratio: number | null;
+  max_loss_pct: number | null; // "prop" only
 };
 
 export type ChallengeTrade = {
@@ -64,10 +66,14 @@ const dayOf = (iso: string) => new Date(iso).toISOString().slice(0, 10);
 export const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);
 const isWeekend = (day: string) => [0, 6].includes(new Date(day).getUTCDay());
 
-// ---- Grow my account ------------------------------------------------------
-// Risk a fixed % of the balance on each trade, for a fixed reward. Every win
-// from the start of a level reaches the next one. The level always matches the
-// balance, so a loss drops back and a big win skips ahead.
+// ---- Grow my account, and prop firm challenges ----------------------------
+// Risk a fixed % on each trade, for a fixed reward. Every win from the start of
+// a level reaches the next one. The level always matches the balance, so a loss
+// drops back and a big win skips ahead. "grow" compounds: the % is of the
+// balance now. "prop" doesn't: the % is always of the starting balance, and the
+// challenge fails at a loss limit.
+
+export const hasLevels = (kind: ChallengeKind) => kind === "grow" || kind === "prop";
 
 const cents = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 export const fmtCash = (n: number) =>
@@ -81,23 +87,44 @@ export function readAmount(text: string): number {
   return Number(t.replace(",", "."));
 }
 
-export type GrowPlan = { start: number; riskPct: number; ratio: number; target: number };
+export type GrowPlan = {
+  start: number;
+  riskPct: number;
+  ratio: number;
+  target: number; // balance to reach
+  maxLossPct?: number; // set for "prop" only, which also fixes the risk
+};
+
+// What the setup form asks for. "prop" gives its target as a % profit.
+export type GrowInputs = { start: number; target: number; riskPct: number; ratio: number; maxLossPct: number };
+export function growPlanOf(kind: ChallengeKind, i: GrowInputs): GrowPlan {
+  const { start, riskPct, ratio } = i;
+  return kind === "prop"
+    ? { start, riskPct, ratio, target: cents(start * (1 + i.target / 100)), maxLossPct: i.maxLossPct }
+    : { start, riskPct, ratio, target: i.target };
+}
+
 export type GrowLevel = { level: number; start: number; risk: number; aim: number; end: number };
 
 export const REWARD_RATIOS = [1, 2, 3];
 const MAX_LEVELS = 100;
 
 function growStep(balance: number, p: GrowPlan) {
-  const risk = cents((balance * p.riskPct) / 100);
-  return { risk, aim: Math.min(cents((balance * p.riskPct * p.ratio) / 100), cents(p.target - balance)) };
+  const base = p.maxLossPct == null ? balance : p.start;
+  const risk = cents((base * p.riskPct) / 100);
+  return { risk, aim: Math.min(cents((base * p.riskPct * p.ratio) / 100), cents(p.target - balance)) };
 }
 
 // Every level from the start to the target, or what's wrong with the plan.
 export function growLevels(p: GrowPlan): { levels: GrowLevel[] } | { error: string } {
-  if (!(p.start >= 1 && p.start <= 1_000_000)) return { error: "Enter a starting amount of $1 or more." };
+  if (!(p.start >= 1 && p.start <= 10_000_000)) return { error: "Enter a starting amount of $1 or more." };
+  if (p.maxLossPct != null && !(p.target > p.start)) return { error: "Enter a profit target above 0%." };
   if (!(p.target > p.start && p.target <= 1_000_000_000)) return { error: "Your target needs to be more than your starting amount." };
   if (!(p.riskPct >= 0.5 && p.riskPct <= 50)) return { error: "Enter a risk between 0.5% and 50%." };
   if (!(p.ratio >= 0.5 && p.ratio <= 20)) return { error: "Enter a reward between 0.5 and 20." };
+  if (p.maxLossPct != null && !(p.maxLossPct >= p.riskPct && p.maxLossPct <= 100)) {
+    return { error: "Your maximum loss needs to be at least the risk on one trade." };
+  }
   const levels: GrowLevel[] = [];
   let start = cents(p.start);
   while (start < p.target) {
@@ -120,12 +147,15 @@ export type GrowProgress = {
   risk: number; // for the next trade, from the balance now
   aim: number;
   nextAt: number; // balance that completes this level
+  failAt: number | null; // "prop": balance that fails the challenge
   results: GrowResult[]; // oldest first
   message: string;
 };
 
 export function growProgress(c: ChallengeRecord, trades: ChallengeTrade[]): ChallengeProgress & { grow: GrowProgress } {
-  const plan = { start: Number(c.start_amount), riskPct: Number(c.risk_pct), ratio: Number(c.reward_ratio), target: c.goal_target };
+  const plan = { start: Number(c.start_amount), riskPct: Number(c.risk_pct), ratio: Number(c.reward_ratio), target: c.goal_target } as GrowPlan;
+  if (c.kind === "prop") plan.maxLossPct = Number(c.max_loss_pct);
+  const failAt = plan.maxLossPct == null ? null : cents(plan.start * (1 - plan.maxLossPct / 100));
   const made = growLevels(plan);
   const levels = "levels" in made ? made.levels : [];
   const levelAt = (b: number) => Math.max(1, levels.filter((l) => l.start <= b).length);
@@ -137,7 +167,7 @@ export function growProgress(c: ChallengeRecord, trades: ChallengeTrade[]): Chal
   const mine = trades
     .filter((t) => t.challenge_id === c.id && t.status !== "cancelled" && t.pnl != null)
     .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
-  const spent = () => cents((balance * plan.riskPct) / 100) <= 0;
+  const spent = () => (failAt == null ? cents((balance * plan.riskPct) / 100) <= 0 : balance <= failAt);
   for (const t of mine) {
     const from = levelAt(balance);
     balance = cents(balance + Number(t.pnl));
@@ -156,11 +186,11 @@ export function growProgress(c: ChallengeRecord, trades: ChallengeTrade[]): Chal
     value: balance,
     best,
     doneOn,
-    grow: { levels, balance, level, risk, aim, nextAt, results, message: growMessage(results.at(-1), levels.length, balance, nextAt) },
+    grow: { levels, balance, level, risk, aim, nextAt, failAt, results, message: growMessage(results.at(-1), levels.length, balance, nextAt, failAt != null) },
   };
 }
 
-function growMessage(last: GrowResult | undefined, count: number, balance: number, nextAt: number): string {
+function growMessage(last: GrowResult | undefined, count: number, balance: number, nextAt: number, fixed: boolean): string {
   if (!last) return "";
   const { from, to, pnl } = last;
   if (to > from + 1) return `Big win! You skip ahead to level ${to}.`;
@@ -170,7 +200,7 @@ function growMessage(last: GrowResult | undefined, count: number, balance: numbe
     const left = fmtCash(cents(nextAt - balance));
     return `Good win, but below the target. ${left} more ${to === count ? "finishes the challenge" : `gets you to level ${to + 1}`}.`;
   }
-  return pnl < 0 ? `Repeat level ${to}. Your risk is adjusted to your balance.` : `Break even. Repeat level ${to}.`;
+  return pnl < 0 ? `Repeat level ${to}. ${fixed ? "Your risk stays the same." : "Your risk is adjusted to your balance."}` : `Break even. Repeat level ${to}.`;
 }
 
 export function challengeProgress(
@@ -232,7 +262,7 @@ export async function loadChallenges(
   const [ch, con, acc] = await Promise.all([
     sb
       .from("challenges")
-      .select("id, kind, goal_target, start_date, end_date, status, broker_account_id, start_amount, risk_pct, reward_ratio")
+      .select("id, kind, goal_target, start_date, end_date, status, broker_account_id, start_amount, risk_pct, reward_ratio, max_loss_pct")
       .eq("user_id", userId)
       .order("created_at", { ascending: false }),
     sb.from("trading_constitutions").select("is_active").eq("user_id", userId).maybeSingle(),
@@ -271,7 +301,7 @@ export async function loadChallenges(
     hasRules,
     challenges: records.map((raw) => {
       const c = { ...raw, goal_target: Number(raw.goal_target) };
-      const { grow, ...progress } = c.kind === "grow" ? growProgress(c, trades) : { ...challengeProgress(c, trades, broken, today), grow: null };
+      const { grow, ...progress } = hasLevels(c.kind) ? growProgress(c, trades) : { ...challengeProgress(c, trades, broken, today), grow: null };
       return {
         ...c,
         progress,
@@ -285,7 +315,7 @@ export async function loadChallenges(
 // The row to save, or what's wrong. The database lets people write only their own.
 export function newChallengeRow(
   userId: string,
-  input: { kind: ChallengeKind; target: number; days?: number; accountId?: string | null; start?: number; riskPct?: number; ratio?: number },
+  input: { kind: ChallengeKind; target: number; days?: number; accountId?: string | null; start?: number; riskPct?: number; ratio?: number; maxLossPct?: number },
 ): { row: Record<string, unknown> } | { error: string } {
   const { kind, target } = input;
   const start = new Date().toISOString().slice(0, 10);
@@ -297,17 +327,19 @@ export function newChallengeRow(
     start_date: start,
     status: "active",
   };
-  if (kind === "grow") {
-    const plan = { start: input.start ?? NaN, riskPct: input.riskPct ?? NaN, ratio: input.ratio ?? NaN, target };
+  if (hasLevels(kind)) {
+    const { start: from = NaN, riskPct = NaN, ratio = NaN, maxLossPct = NaN } = input;
+    const plan = growPlanOf(kind, { start: from, target, riskPct, ratio, maxLossPct });
     const made = growLevels(plan);
     if ("error" in made) return made;
     return {
       row: {
         ...base,
-        goal_target: cents(target),
+        goal_target: cents(plan.target),
         start_amount: cents(plan.start),
         risk_pct: plan.riskPct,
         reward_ratio: plan.ratio,
+        max_loss_pct: plan.maxLossPct ?? null,
         end_date: null,
         broker_account_id: input.accountId ?? null,
       },
@@ -325,7 +357,7 @@ export function newChallengeRow(
 
 export type GrowOutcome = "WIN" | "LOSS" | "BE";
 
-// One result entered on a "grow" challenge, as the journal trade it's saved as.
+// One result entered on a challenge with levels, as the journal trade it's saved as.
 export function growTradeRow(
   userId: string,
   c: { id: string; accountId: string | null },

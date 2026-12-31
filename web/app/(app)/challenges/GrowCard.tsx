@@ -13,7 +13,7 @@ const OUTCOMES: { value: GrowOutcome; label: string }[] = [
 
 // The level to trade now, and where to enter how it went.
 export default function GrowCard({ c, grow }: { c: ChallengeView; grow: GrowProgress }) {
-  const { levels, balance, level, risk, aim, nextAt, results, message } = grow;
+  const { levels, balance, level, risk, aim, nextAt, failAt, results, message } = grow;
   const recent = results.slice(-5).reverse();
   return (
     <div className="mt-3 space-y-4">
@@ -26,11 +26,12 @@ export default function GrowCard({ c, grow }: { c: ChallengeView; grow: GrowProg
         </div>
       </div>
       {message ? <p role="status" className="border-l-[3px] border-gold pl-3 text-sm text-white">{message}</p> : null}
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <Fact label="Balance" value={fmtCash(balance)} />
         <Fact label="Risk this trade" value={fmtCash(risk)} tone="text-loss" />
         <Fact label="Profit target" value={`+${fmtCash(aim)}`} tone="text-win" />
         <Fact label={level === levels.length ? "Finish at" : `Level ${level + 1} at`} value={fmtCash(nextAt)} />
+        {failAt != null ? <Fact label="Fails at" value={fmtCash(failAt)} /> : null}
       </dl>
 
       {/* A fresh form after each result, so nothing carries over by mistake. */}

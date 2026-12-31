@@ -7,7 +7,9 @@
 --    are no longer written. Existing rows are dollar goals.
 --    'grow' compounds a small balance to a target (goal_target) level by level:
 --    start_amount, the % risked per trade and the reward for each 1 risked.
--- 3. trades.challenge_id: the trades that count for a 'grow' challenge. Its
+--    'prop' is a prop firm challenge: the same, but the risk is a % of
+--    start_amount, and it fails at max_loss_pct below start_amount.
+-- 3. trades.challenge_id: the trades that count for a 'grow' or 'prop' challenge. Its
 --    balance is start_amount plus their results. Deleting a challenge keeps them.
 -- Applied MANUALLY in the Supabase SQL Editor (never `supabase db push`).
 
@@ -28,16 +30,18 @@ create policy market_watchlists_self on public.market_watchlists
   with check (user_id = (select auth.uid()));
 
 alter table public.challenges
-  add column if not exists kind text not null default 'profit' check (kind in ('streak', 'rules', 'profit', 'grow')),
+  add column if not exists kind text not null default 'profit' check (kind in ('streak', 'rules', 'profit', 'grow', 'prop')),
   add column if not exists broker_account_id uuid references public.broker_accounts(id) on delete set null,
   add column if not exists start_amount numeric,
   add column if not exists risk_pct numeric,
-  add column if not exists reward_ratio numeric;
+  add column if not exists reward_ratio numeric,
+  add column if not exists max_loss_pct numeric;
 
 alter table public.challenges drop constraint if exists challenges_grow_check;
 alter table public.challenges add constraint challenges_grow_check check (
-  kind <> 'grow' or coalesce(
-    start_amount > 0 and goal_target > start_amount and risk_pct > 0 and risk_pct <= 50 and reward_ratio > 0,
+  kind not in ('grow', 'prop') or coalesce(
+    start_amount > 0 and goal_target > start_amount and risk_pct > 0 and risk_pct <= 50 and reward_ratio > 0
+      and (kind = 'grow' or (max_loss_pct > 0 and max_loss_pct <= 100)),
     false)
 );
 

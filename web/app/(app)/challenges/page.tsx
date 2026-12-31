@@ -1,7 +1,7 @@
 import ConfirmButton from "@/components/ConfirmButton";
 import { PageHeader, StatusPill } from "@/components/ui";
 import { requireUser } from "@/lib/auth/require-user";
-import { CHALLENGE_KINDS, fmtCash, loadChallenges, type ChallengeState, type ChallengeView } from "@/lib/challenges";
+import { CHALLENGE_KINDS, fmtCash, hasLevels, loadChallenges, type ChallengeState, type ChallengeView } from "@/lib/challenges";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import { supabaseServer } from "@/lib/supabase/server";
 import { deleteChallengeAction, stopChallengeAction } from "./actions";
@@ -50,10 +50,11 @@ const PILL: Record<ChallengeState, { tone: "info" | "ok" | "error" | "neutral"; 
 function ChallengeCard({ c }: { c: ChallengeView }) {
   const { state, value, best, doneOn } = c.progress;
   const active = state === "active";
-  const cash = c.kind === "grow" ? fmtCash : c.kind === "profit" ? fmtMoney : null;
+  const cash = hasLevels(c.kind) ? fmtCash : c.kind === "profit" ? fmtMoney : null;
   const unit = c.kind === "streak" ? "days" : "trades";
   const shown = active ? value : best;
-  const pct = state === "done" ? 100 : Math.max(0, Math.min(100, (shown / c.goal_target) * 100));
+  const from = Number(c.start_amount ?? 0);
+  const pct = state === "done" ? 100 : Math.max(0, Math.min(100, ((shown - from) / (c.goal_target - from)) * 100));
   const title = CHALLENGE_KINDS.find((k) => k.kind === c.kind)?.title ?? "Challenge";
 
   return (
