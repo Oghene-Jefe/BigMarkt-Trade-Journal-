@@ -1,47 +1,37 @@
-import { supabaseServer } from "@/lib/supabase/server";
-import type { ChallengeRow } from "@/lib/types";
-import { fmtMoney, fmtDate } from "@/lib/format";
-import NewChallengeForm from "./NewChallengeForm";
 import ConfirmButton from "@/components/ConfirmButton";
 import { PageHeader, StatusPill } from "@/components/ui";
-import { setChallengeStatusAction, deleteChallengeAction } from "./actions";
+import { requireUser } from "@/lib/auth/require-user";
+import { CHALLENGE_KINDS, loadChallenges, type ChallengeState, type ChallengeView } from "@/lib/challenges";
+import { fmtDate, fmtMoney } from "@/lib/format";
+import { supabaseServer } from "@/lib/supabase/server";
+import { deleteChallengeAction, stopChallengeAction } from "./actions";
+import NewChallengeForm from "./NewChallengeForm";
 
 export const dynamic = "force-dynamic";
 
 export default async function ChallengesPage() {
-  const sb = await supabaseServer();
-  const { data } = await sb.from("challenges")
-    .select("*")
-    .order("created_at", { ascending: false });
-  const challenges = (data ?? []) as ChallengeRow[];
-
-  const active = challenges.filter((c) => c.status === "active");
-  const finished = challenges.filter((c) => c.status !== "active");
+  const user = await requireUser();
+  const { challenges, hasRules } = await loadChallenges(await supabaseServer(), user.id);
+  const active = challenges.filter((c) => c.progress.state === "active");
+  const past = challenges.filter((c) => c.progress.state !== "active");
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Challenges" />
+    <div className="mx-auto max-w-3xl space-y-6">
+      <PageHeader title="Challenges" description="Set a goal. It updates by itself as you add trades." />
 
-      <NewChallengeForm />
+      {active.length > 0 ? (
+        <ul className="space-y-3">
+          {active.map((c) => <ChallengeCard key={c.id} c={c} />)}
+        </ul>
+      ) : null}
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-medium text-white">Active ({active.length})</h2>
-        {active.length === 0 ? (
-          <p className="rounded-lg border border-white/10 bg-panel p-6 text-sm text-muted">
-            No active challenges. Set one above to track a goal with a deadline.
-          </p>
-        ) : (
-          <ul className="space-y-2">
-            {active.map((c) => <ChallengeCard key={c.id} challenge={c} />)}
-          </ul>
-        )}
-      </section>
+      <NewChallengeForm running={active.map((c) => c.kind)} hasRules={hasRules} />
 
-      {finished.length > 0 ? (
+      {past.length > 0 ? (
         <section className="space-y-3">
-          <h2 className="text-sm font-medium text-muted">History ({finished.length})</h2>
-          <ul className="space-y-2">
-            {finished.map((c) => <ChallengeCard key={c.id} challenge={c} historical />)}
+          <h2 className="text-sm font-medium text-muted">Past challenges</h2>
+          <ul className="space-y-3">
+            {past.map((c) => <ChallengeCard key={c.id} c={c} />)}
           </ul>
         </section>
       ) : null}
@@ -49,67 +39,60 @@ export default async function ChallengesPage() {
   );
 }
 
-function ChallengeCard({ challenge: c, historical }: { challenge: ChallengeRow; historical?: boolean }) {
-  const status = c.status ?? "active";
-  const tone: "info" | "ok" | "error" | "neutral" =
-    status === "completed"
-      ? "ok"
-      : status === "failed"
-        ? "error"
-        : status === "abandoned"
-          ? "neutral"
-          : "info";
+const PILL: Record<ChallengeState, { tone: "info" | "ok" | "error" | "neutral"; label: string }> = {
+  active: { tone: "info", label: "In progress" },
+  done: { tone: "ok", label: "Done" },
+  missed: { tone: "error", label: "Not reached" },
+  stopped: { tone: "neutral", label: "Stopped" },
+};
+
+function ChallengeCard({ c }: { c: ChallengeView }) {
+  const { state, value, best, doneOn } = c.progress;
+  const active = state === "active";
+  const unit = c.kind === "streak" ? "days" : "trades";
+  const shown = active ? value : best;
+  const pct = state === "done" ? 100 : Math.max(0, Math.min(100, (shown / c.goal_target) * 100));
+  const title = CHALLENGE_KINDS.find((k) => k.kind === c.kind)?.title ?? "Challenge";
 
   return (
-    <li className={`rounded-lg border border-white/10 bg-panel p-4 ${historical ? "opacity-70" : ""}`}>
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex-1">
-          <div className="flex items-center gap-2">
-            <StatusPill tone={tone}>{status}</StatusPill>
-            <h3 className="font-medium">{c.goal_type ?? "Unnamed"}</h3>
-          </div>
-          <p className="mt-1 text-sm text-muted">
-            Target: <span className="text-white">{fmtMoney(c.goal_target)}</span>
-            {c.start_date ? ` · ${fmtDate(c.start_date)}` : ""}
-            {c.end_date ? ` → ${fmtDate(c.end_date)}` : ""}
+    <li className="rounded-lg border border-white/10 bg-panel p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="font-medium text-white">{title}</h3>
+          <p className="mt-0.5 text-xs text-muted">
+            {doneOn ? `Reached ${fmtDate(doneOn)}` : c.end_date ? `${active ? "Ends" : "Ended"} ${fmtDate(c.end_date)}` : `Started ${fmtDate(c.start_date)}`}
+            {c.accountLabel ? ` · ${c.accountLabel}` : ""}
           </p>
-          {c.current_streak ? (
-            <p className="mt-1 text-xs text-muted">
-              Current streak: {c.current_streak}{c.longest_streak ? ` · best ${c.longest_streak}` : ""}
-              {c.badge_earned ? ` · ${c.badge_earned}` : ""}
-            </p>
-          ) : null}
         </div>
-
-        {!historical ? (
-          <div className="flex items-center gap-2">
-            <form action={setChallengeStatusAction}>
-              <input type="hidden" name="id" value={c.id} />
-              <input type="hidden" name="status" value="completed" />
-              <button className="rounded border border-win/40 px-2 py-1 text-xs text-win hover:bg-win/10">
-                Complete
-              </button>
-            </form>
-            <form action={setChallengeStatusAction}>
-              <input type="hidden" name="id" value={c.id} />
-              <input type="hidden" name="status" value="abandoned" />
-              <button className="rounded border border-white/20 px-2 py-1 text-xs text-muted hover:bg-white/5">
-                Abandon
-              </button>
-            </form>
-          </div>
-        ) : (
-          <form action={deleteChallengeAction}>
-            <input type="hidden" name="id" value={c.id} />
-            <ConfirmButton
-              message="Delete this challenge from your history?"
-              className="rounded border border-loss/40 px-2 py-1 text-xs text-loss hover:bg-loss/10"
-            >
-              Delete
-            </ConfirmButton>
-          </form>
-        )}
+        <StatusPill tone={PILL[state].tone}>{PILL[state].label}</StatusPill>
       </div>
+
+      <p className="mt-3 text-sm text-muted">
+        <span className="text-lg font-semibold text-white">{c.kind === "profit" ? fmtMoney(shown) : shown}</span>{" "}
+        of {c.kind === "profit" ? fmtMoney(c.goal_target) : `${c.goal_target} ${unit} in a row`}
+      </p>
+      <div
+        role="progressbar"
+        aria-label={title}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(pct)}
+        className="mt-2 h-2 overflow-hidden rounded-full bg-white/10"
+      >
+        <div className={`h-full rounded-full ${state === "done" ? "bg-win" : "bg-gold"}`} style={{ width: `${pct}%` }} />
+      </div>
+      {active && c.kind !== "profit" && best > value ? <p className="mt-2 text-xs text-muted">Your best so far: {best} {unit}</p> : null}
+
+      <form action={active ? stopChallengeAction : deleteChallengeAction} className="mt-3 flex justify-end">
+        <input type="hidden" name="id" value={c.id} />
+        <ConfirmButton
+          message={active ? "Stop this challenge?" : "Remove this challenge from your list?"}
+          confirmLabel={active ? "Stop" : "Remove"}
+          className="h-9 rounded-md border border-white/10 px-3 text-xs text-muted hover:text-white"
+        >
+          {active ? "Stop" : "Remove"}
+        </ConfirmButton>
+      </form>
     </li>
   );
 }

@@ -8,18 +8,18 @@ export default function ChallengesPage() {
     <article>
       <GuideTitle>Challenges</GuideTitle>
       <GuideLead>
-        Self-set trading goals with a start/end date and a target.
+        Set yourself a goal: journal every day, follow your rules, or reach a profit.
       </GuideLead>
 
       <GuideSteps
         items={[
           <>Go to <strong>Me</strong>, then <strong>Challenges</strong></>,
-          <>Click <strong>New Challenge</strong>, set a goal type, target, and date range</>,
-          <>Track progress from the Challenges page — active challenges show current streak; finished ones show pass/fail</>,
+          <>Pick a challenge and a target, then press <strong>Start challenge</strong></>,
+          <>Add your trades as usual. Progress updates by itself, and weekends without a trade don&apos;t break a journaling streak</>,
         ]}
       />
 
-      <GuideNext href="/guide/dashboard-analytics" label="Dashboard Analytics" />
+      <GuideNext href="/guide/markets" label="Markets" />
     </article>
   );
 }

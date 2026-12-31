@@ -37,6 +37,7 @@ export const GUIDE_NAV: GuideGroup[] = [
       { href: "/guide/risk-calculator", label: "Risk Calculator" },
       { href: "/guide/trading-constitution", label: "Trading Constitution" },
       { href: "/guide/challenges", label: "Challenges" },
+      { href: "/guide/markets", label: "Markets" },
     ],
   },
   {

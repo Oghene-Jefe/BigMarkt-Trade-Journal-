@@ -4,42 +4,11 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { supabaseServer } from "@/lib/supabase/server";
-import { supabaseAdmin } from "@/lib/supabase/admin";
 import { tradeSchema, tradeVisibility } from "@/lib/schemas";
-import { updateChallengeStreak } from "@/lib/challengeStreak";
 import { extForSniffedType, sniffImageType } from "@/lib/upload/imageSniff";
 import { safeDbError } from "@/lib/db-error";
 import { returnPctFrom } from "@/lib/return-pct";
-import { recomputeViolationsForTrade, type RecomputeTrade } from "@/lib/constitution/recompute";
-
-// Columns the constitution engine reads. Fetched after a manual write so the
-// recompute hook sees the persisted row.
-const CONSTITUTION_TRADE_FIELDS =
-  "id, user_id, broker_account_id, pair, entry_price, stop_loss, take_profit, lot_size, balance_at_open, open_time, close_time, pnl, status";
-
-// Best-effort: recompute this trade's constitution violations. Wrapped so a
-// failure here can NEVER break the trade-save path. The trade row is read under
-// the user session (RLS confirms ownership), but the violations DELETE+INSERT
-// run through the SERVICE-ROLE client — server-only writes keep violations
-// tamper-proof and allow the clean delete-before-insert dedupe (there is no
-// user DELETE policy on constitution_violations by design).
-async function recomputeConstitution(
-  sb: Awaited<ReturnType<typeof supabaseServer>>,
-  tradeId: string,
-  userId: string,
-): Promise<void> {
-  try {
-    const { data: row } = await sb
-      .from("trades")
-      .select(CONSTITUTION_TRADE_FIELDS)
-      .eq("id", tradeId)
-      .eq("user_id", userId)
-      .maybeSingle();
-    if (row) await recomputeViolationsForTrade(supabaseAdmin(), row as RecomputeTrade);
-  } catch (err) {
-    console.error("constitution recompute (manual) failed — swallowed", err);
-  }
-}
+import { checkTradeRules } from "@/lib/constitution/check-trade";
 
 export type TradeActionState = { error?: string; ok?: string; fieldErrors?: Record<string, string> };
 
@@ -173,14 +142,7 @@ export async function createTradeAction(_: TradeActionState, fd: FormData): Prom
     await sb.from("trades").update({ chart_path: upload.path }).eq("id", inserted.id).eq("user_id", user.id);
   }
 
-  try {
-    const today = new Date().toISOString().slice(0, 10);
-    await updateChallengeStreak(sb, user.id, today);
-  } catch (err) {
-    console.error("updateChallengeStreak failed:", err);
-  }
-
-  await recomputeConstitution(sb, inserted.id, user.id);
+  await checkTradeRules(sb, inserted.id, user.id);
 
   revalidatePath("/journal");
   revalidatePath("/dashboard");
@@ -280,7 +242,7 @@ export async function updateTradeAction(id: string, _: TradeActionState, fd: For
   const { error } = await sb.from("trades").update(updateRow).eq("id", id).eq("user_id", user.id);
   if (error) return { error: safeDbError(error, "Couldn't save trade changes.", "trade_update") };
 
-  await recomputeConstitution(sb, id, user.id);
+  await checkTradeRules(sb, id, user.id);
 
   revalidatePath("/journal");
   revalidatePath("/dashboard");

@@ -1,74 +1,53 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { supabaseServer } from "@/lib/supabase/server";
-import { challengeSchema, challengeStatus } from "@/lib/schemas";
+import { getActiveAccount } from "@/lib/accounts";
+import { requireUser } from "@/lib/auth/require-user";
+import { newChallengeRow } from "@/lib/challenges";
 import { safeDbError } from "@/lib/db-error";
+import { supabaseServer } from "@/lib/supabase/server";
 
-export type ChallengeActionState = { error?: string; ok?: string };
+export type ChallengeActionState = { error?: string; ok?: boolean };
 
-async function requireUser() {
-  const sb = await supabaseServer();
-  const { data: { user } } = await sb.auth.getUser();
-  if (!user) redirect("/login");
-  return { sb, user };
-}
-
-export async function createChallengeAction(_: ChallengeActionState, fd: FormData): Promise<ChallengeActionState> {
-  const parsed = challengeSchema.safeParse({
-    goal_type: fd.get("goal_type"),
-    goal_target: Number(fd.get("goal_target")),
-    start_date: fd.get("start_date"),
-    end_date: fd.get("end_date"),
-  });
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Check your inputs." };
-  }
-
-  const { sb, user } = await requireUser();
-  const { error } = await sb.from("challenges").insert({
-    user_id: user.id,
-    goal_type: parsed.data.goal_type,
-    goal_target: parsed.data.goal_target,
-    start_date: parsed.data.start_date,
-    end_date: parsed.data.end_date,
-    status: "active",
-  });
-  if (error) return { error: safeDbError(error, "Couldn't create challenge.", "challenge_insert") };
-
-  revalidatePath("/challenges");
-  return { ok: "Challenge created." };
-}
-
-const statusUpdateSchema = z.object({
-  id: z.string().uuid(),
-  status: challengeStatus,
+const input = z.object({
+  kind: z.enum(["streak", "rules", "profit"]),
+  target: z.coerce.number(),
+  days: z.coerce.number().optional(),
 });
 
-export async function setChallengeStatusAction(fd: FormData) {
-  const parsed = statusUpdateSchema.safeParse({
-    id: fd.get("id"),
-    status: fd.get("status"),
-  });
-  if (!parsed.success) return;
+export async function createChallengeAction(_: ChallengeActionState, fd: FormData): Promise<ChallengeActionState> {
+  const parsed = input.safeParse({ kind: fd.get("kind"), target: fd.get("target"), days: fd.get("days") ?? undefined });
+  if (!parsed.success) return { error: "Choose a challenge and a target." };
 
-  const { sb, user } = await requireUser();
-  const completedAt = parsed.data.status === "completed" ? new Date().toISOString() : null;
+  const user = await requireUser();
+  const sb = await supabaseServer();
+  const accountId = parsed.data.kind === "profit" ? (await getActiveAccount(sb, user.id)).activeId || null : null;
+  const made = newChallengeRow(user.id, { ...parsed.data, accountId });
+  if ("error" in made) return { error: made.error };
 
-  await sb.from("challenges")
-    .update({ status: parsed.data.status, completed_at: completedAt })
-    .eq("id", parsed.data.id)
-    .eq("user_id", user.id);
+  const { error } = await sb.from("challenges").insert(made.row);
+  if (error) return { error: safeDbError(error, "Couldn't start the challenge.", "challenge_insert") };
+  revalidatePath("/challenges");
+  return { ok: true };
+}
 
+const idOf = (fd: FormData) => z.string().uuid().safeParse(fd.get("id"));
+
+export async function stopChallengeAction(fd: FormData) {
+  const id = idOf(fd);
+  if (!id.success) return;
+  const user = await requireUser();
+  const sb = await supabaseServer();
+  await sb.from("challenges").update({ status: "abandoned" }).eq("id", id.data).eq("user_id", user.id);
   revalidatePath("/challenges");
 }
 
 export async function deleteChallengeAction(fd: FormData) {
-  const id = fd.get("id");
-  if (typeof id !== "string") return;
-  const { sb, user } = await requireUser();
-  await sb.from("challenges").delete().eq("id", id).eq("user_id", user.id);
+  const id = idOf(fd);
+  if (!id.success) return;
+  const user = await requireUser();
+  const sb = await supabaseServer();
+  await sb.from("challenges").delete().eq("id", id.data).eq("user_id", user.id);
   revalidatePath("/challenges");
 }
