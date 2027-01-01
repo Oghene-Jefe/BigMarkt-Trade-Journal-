@@ -15,6 +15,7 @@ export default function ChallengesPage() {
         items={[
           <>Go to <strong>Me</strong>, then <strong>Challenges</strong></>,
           <>Pick a challenge and a target, then press <strong>Start challenge</strong></>,
+          <>Running challenges show on your <strong>Home</strong> screen, with your next trade and a place to enter how it went</>,
           <>Add your trades as usual. Progress updates by itself, and weekends without a trade don&apos;t break a journaling streak</>,
         ]}
       />

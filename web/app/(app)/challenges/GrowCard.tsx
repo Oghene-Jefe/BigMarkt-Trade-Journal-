@@ -13,29 +13,14 @@ const OUTCOMES: { value: GrowOutcome; label: string }[] = [
 
 // The level to trade now, and where to enter how it went.
 export default function GrowCard({ c, grow }: { c: ChallengeView; grow: GrowProgress }) {
-  const { levels, balance, level, risk, aim, nextAt, failAt, results, message } = grow;
+  const { levels, balance, level, risk, aim, results } = grow;
   const recent = results.slice(-5).reverse();
   return (
     <div className="mt-3 space-y-4">
-      <div>
-        <p className="text-sm text-muted">
-          <span className="text-lg font-semibold text-white">Level {level}</span> of {levels.length}
-        </p>
-        <div role="progressbar" aria-label="Levels done" aria-valuemin={0} aria-valuemax={levels.length} aria-valuenow={level - 1} className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full rounded-full bg-gold" style={{ width: `${((level - 1) / levels.length) * 100}%` }} />
-        </div>
-      </div>
-      {message ? <p role="status" className="border-l-[3px] border-gold pl-3 text-sm text-white">{message}</p> : null}
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <Fact label="Balance" value={fmtCash(balance)} />
-        <Fact label="Risk this trade" value={fmtCash(risk)} tone="text-loss" />
-        <Fact label="Profit target" value={`+${fmtCash(aim)}`} tone="text-win" />
-        <Fact label={level === levels.length ? "Needed to finish" : `Needed for level ${level + 1}`} value={fmtCash(nextAt)} />
-        {failAt != null ? <Fact label="Fails at" value={fmtCash(failAt)} /> : null}
-      </dl>
+      <GrowNow grow={grow} />
 
       {/* A fresh form after each result, so nothing carries over by mistake. */}
-      <ResultForm key={results.length} id={c.id} lastPair={results.at(-1)?.pair ?? ""} risk={risk} aim={aim} />
+      <GrowResultForm key={results.length} id={c.id} grow={grow} />
 
       {recent.length > 0 ? (
         <div>
@@ -57,6 +42,31 @@ export default function GrowCard({ c, grow }: { c: ChallengeView; grow: GrowProg
   );
 }
 
+// Where the challenge stands and the next trade to take.
+function GrowNow({ grow }: { grow: GrowProgress }) {
+  const { levels, balance, level, risk, aim, nextAt, failAt, message } = grow;
+  return (
+    <>
+      <div>
+        <p className="text-sm text-muted">
+          <span className="text-lg font-semibold text-white">Level {level}</span> of {levels.length}
+        </p>
+        <div role="progressbar" aria-label="Levels done" aria-valuemin={0} aria-valuemax={levels.length} aria-valuenow={level - 1} className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
+          <div className="h-full rounded-full bg-gold" style={{ width: `${((level - 1) / levels.length) * 100}%` }} />
+        </div>
+      </div>
+      {message ? <p role="status" className="border-l-[3px] border-gold pl-3 text-sm text-white">{message}</p> : null}
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <Fact label="Balance" value={fmtCash(balance)} />
+        <Fact label="Risk this trade" value={fmtCash(risk)} tone="text-loss" />
+        <Fact label="Profit target" value={`+${fmtCash(aim)}`} tone="text-win" />
+        <Fact label={level === levels.length ? "Needed to finish" : `Needed for level ${level + 1}`} value={fmtCash(nextAt)} />
+        {failAt != null ? <Fact label="Fails at" value={fmtCash(failAt)} /> : null}
+      </dl>
+    </>
+  );
+}
+
 function Fact({ label, value, tone = "text-white" }: { label: string; value: string; tone?: string }) {
   return (
     <div>
@@ -66,35 +76,45 @@ function Fact({ label, value, tone = "text-white" }: { label: string; value: str
   );
 }
 
-function ResultForm({ id, lastPair, risk, aim }: { id: string; lastPair: string; risk: number; aim: number }) {
+// `quick` is the short form on the dashboard: the rest appears after picking a result.
+export function GrowResultForm({ id, grow, quick }: { id: string; grow: GrowProgress; quick?: boolean }) {
+  const { risk, aim, results } = grow;
   const [state, formAction, pending] = useActionState<ChallengeActionState, FormData>(addGrowResultAction, {});
-  const [pair, setPair] = useState(lastPair);
+  const [pair, setPair] = useState(results.at(-1)?.pair ?? "");
   const [direction, setDirection] = useState<"BUY" | "SELL" | null>(null);
   const [outcome, setOutcome] = useState<GrowOutcome | null>(null);
   const [amount, setAmount] = useState("");
+  const open = !quick || outcome != null;
+
+  const result = (
+    <Choice
+      label={quick ? "How did the trade go?" : "Result"}
+      options={OUTCOMES}
+      value={outcome}
+      onChange={(o) => {
+        if (quick && o === outcome) return setOutcome(null); // tap again to close
+        setOutcome(o);
+        setAmount(o === "BE" ? "" : (o === "WIN" ? aim : risk).toFixed(2));
+      }}
+    />
+  );
 
   return (
-    <form action={formAction} className="space-y-3 rounded-md border border-white/10 p-3">
-      <h4 className="text-sm font-medium text-white">How did the trade go?</h4>
+    <form action={formAction} className={quick ? "space-y-3" : "space-y-3 rounded-md border border-white/10 p-3"}>
+      {quick ? result : <h4 className="text-sm font-medium text-white">How did the trade go?</h4>}
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="direction" value={direction ?? ""} />
       <input type="hidden" name="outcome" value={outcome ?? ""} />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm">
-          <span className="mb-1 block text-muted">What did you trade?</span>
-          <input name="pair" value={pair} onChange={(e) => setPair(e.target.value)} maxLength={20} autoComplete="off" placeholder="XAUUSD" className="h-11 w-full rounded-md border border-white/10 bg-black/40 px-3 text-base" />
-        </label>
-        <Choice label="Buy or sell?" options={[{ value: "BUY", label: "Buy" }, { value: "SELL", label: "Sell" }]} value={direction} onChange={setDirection} />
-      </div>
-      <Choice
-        label="Result"
-        options={OUTCOMES}
-        value={outcome}
-        onChange={(o) => {
-          setOutcome(o);
-          setAmount(o === "BE" ? "" : (o === "WIN" ? aim : risk).toFixed(2));
-        }}
-      />
+      {open ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm">
+            <span className="mb-1 block text-muted">What did you trade?</span>
+            <input name="pair" value={pair} onChange={(e) => setPair(e.target.value)} maxLength={20} autoComplete="off" placeholder="XAUUSD" className="h-11 w-full rounded-md border border-white/10 bg-black/40 px-3 text-base" />
+          </label>
+          <Choice label="Buy or sell?" options={[{ value: "BUY", label: "Buy" }, { value: "SELL", label: "Sell" }]} value={direction} onChange={setDirection} />
+        </div>
+      ) : null}
+      {quick ? null : result}
       {outcome && outcome !== "BE" ? (
         <label className="block text-sm sm:max-w-xs">
           <span className="mb-1 block text-muted">How much did you {outcome === "WIN" ? "make" : "lose"}? ($)</span>
@@ -103,9 +123,11 @@ function ResultForm({ id, lastPair, risk, aim }: { id: string; lastPair: string;
         </label>
       ) : null}
       {state.error ? <p role="alert" className="text-sm text-loss">{state.error}</p> : null}
-      <button disabled={pending} className="inline-flex h-11 w-full items-center justify-center rounded-md bg-gold px-6 text-sm font-medium text-black disabled:opacity-50 sm:w-auto">
-        {pending ? "Saving…" : "Save result"}
-      </button>
+      {open ? (
+        <button disabled={pending} className="inline-flex h-11 w-full items-center justify-center rounded-md bg-gold px-6 text-sm font-medium text-black disabled:opacity-50 sm:w-auto">
+          {pending ? "Saving…" : "Save result"}
+        </button>
+      ) : null}
     </form>
   );
 }

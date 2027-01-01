@@ -11,9 +11,10 @@ import { getNextStep } from "@/lib/activation";
 import NextStepCard from "./NextStepCard";
 import PushToggle from "@/components/push/PushToggle";
 import { pushPublicKey } from "@/lib/push";
-import OpenPositionsPanel from "@/components/dashboard/OpenPositionsPanel";
+import HomeSlider from "@/components/dashboard/HomeSlider";
 import LiveFollowingStrip from "@/components/dashboard/LiveFollowingStrip";
 import { getFollowingOpenPositionsAction } from "@/lib/actions/feed";
+import { loadChallenges } from "@/lib/challenges";
 
 export const dynamic = "force-dynamic";
 
@@ -33,10 +34,18 @@ export default async function DashboardPage() {
     { data: tradesData },
     { data: profileData },
     followingOpenPositions,
+    challenges,
   ] = await Promise.all([
     sb.from("trades").select("*").order("created_at", { ascending: false }),
     sb.from("profiles").select("*").eq("id", user!.id).maybeSingle(),
     getFollowingOpenPositionsAction(),
+    loadChallenges(sb, user!.id).then(
+      (r) => r.challenges,
+      (e: unknown) => {
+        console.error("dashboard challenges failed:", e);
+        return null;
+      },
+    ),
   ]);
 
   const allTrades = (tradesData ?? []) as TradeRow[];
@@ -174,8 +183,8 @@ export default async function DashboardPage() {
         </div>
       ) : null}
 
-      {/* Open Positions Panel */}
-      <OpenPositionsPanel accountId={activeId || null} />
+      {challenges ? null : <p className="text-sm text-muted">Couldn&apos;t load your challenges. Refresh the page to try again.</p>}
+      <HomeSlider challenges={challenges ?? []} accountId={activeId || null} />
 
       {/* Live open positions from followed traders */}
       <LiveFollowingStrip initial={followingOpenPositions} />

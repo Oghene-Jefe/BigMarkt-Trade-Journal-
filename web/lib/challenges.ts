@@ -6,12 +6,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type ChallengeKind = "grow" | "prop" | "streak" | "rules" | "profit";
 
-export const CHALLENGE_KINDS: { kind: ChallengeKind; title: string; hint: string }[] = [
-  { kind: "grow", title: "Grow my account", hint: "Turn a small balance into a big one, level by level. Each win raises the next trade." },
-  { kind: "prop", title: "Pass a prop firm challenge", hint: "Risk the same amount on every trade until you reach the profit target." },
-  { kind: "streak", title: "Journal every day", hint: "Add a trade each weekday. Weekends off don't count against you." },
-  { kind: "rules", title: "Follow my rules", hint: "Take trades in a row without breaking your trading rules." },
-  { kind: "profit", title: "Reach a profit", hint: "Make a set amount before a date you choose." },
+export const CHALLENGE_KINDS: { kind: ChallengeKind; title: string; tab: string; hint: string }[] = [
+  { kind: "grow", title: "Grow my account", tab: "Grow", hint: "Turn a small balance into a big one, level by level. Each win raises the next trade." },
+  { kind: "prop", title: "Pass a prop firm challenge", tab: "Prop firm", hint: "Risk the same amount on every trade until you reach the profit target." },
+  { kind: "streak", title: "Journal every day", tab: "Streak", hint: "Add a trade each weekday. Weekends off don't count against you." },
+  { kind: "rules", title: "Follow my rules", tab: "Rules", hint: "Take trades in a row without breaking your trading rules." },
+  { kind: "profit", title: "Reach a profit", tab: "Profit", hint: "Make a set amount before a date you choose." },
 ];
 
 export const STREAK_TARGETS = [
@@ -253,6 +253,10 @@ export function challengeProgress(
 }
 
 export type ChallengeView = ChallengeRecord & { progress: ChallengeProgress; grow: GrowProgress | null; accountLabel: string | null };
+
+// What Home shows: running challenges, plus any in `seen` that have just finished.
+export const homeChallenges = (all: ChallengeView[], seen: readonly string[]) =>
+  all.filter(({ id, progress: { state } }) => state === "active" || (seen.includes(id) && state !== "stopped"));
 
 const PAGE = 1000;
 

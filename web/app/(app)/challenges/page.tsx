@@ -1,10 +1,11 @@
 import ConfirmButton from "@/components/ConfirmButton";
 import { PageHeader, StatusPill } from "@/components/ui";
 import { requireUser } from "@/lib/auth/require-user";
-import { CHALLENGE_KINDS, fmtCash, hasLevels, loadChallenges, type ChallengeState, type ChallengeView } from "@/lib/challenges";
-import { fmtDate, fmtMoney } from "@/lib/format";
+import { CHALLENGE_KINDS, loadChallenges, type ChallengeState, type ChallengeView } from "@/lib/challenges";
+import { fmtDate } from "@/lib/format";
 import { supabaseServer } from "@/lib/supabase/server";
 import { deleteChallengeAction, stopChallengeAction } from "./actions";
+import ChallengeGoal from "./ChallengeGoal";
 import GrowCard from "./GrowCard";
 import NewChallengeForm from "./NewChallengeForm";
 
@@ -50,11 +51,8 @@ const PILL: Record<ChallengeState, { tone: "info" | "ok" | "error" | "neutral"; 
 function ChallengeCard({ c }: { c: ChallengeView }) {
   const { state, value, best, doneOn } = c.progress;
   const active = state === "active";
-  const cash = hasLevels(c.kind) ? fmtCash : c.kind === "profit" ? fmtMoney : null;
+  const counted = c.kind === "streak" || c.kind === "rules";
   const unit = c.kind === "streak" ? "days" : "trades";
-  const shown = active ? value : best;
-  const from = Number(c.start_amount ?? 0);
-  const pct = state === "done" ? 100 : Math.max(0, Math.min(100, ((shown - from) / (c.goal_target - from)) * 100));
   const title = CHALLENGE_KINDS.find((k) => k.kind === c.kind)?.title ?? "Challenge";
 
   return (
@@ -71,24 +69,9 @@ function ChallengeCard({ c }: { c: ChallengeView }) {
       </div>
 
       {active && c.grow ? <GrowCard c={c} grow={c.grow} /> : (
-      <>
-      <p className="mt-3 text-sm text-muted">
-        <span className="text-lg font-semibold text-white">{cash ? cash(shown) : shown}</span>{" "}
-        of {cash ? cash(c.goal_target) : `${c.goal_target} ${unit} in a row`}
-      </p>
-      <div
-        role="progressbar"
-        aria-label={title}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(pct)}
-        className="mt-2 h-2 overflow-hidden rounded-full bg-white/10"
-      >
-        <div className={`h-full rounded-full ${state === "done" ? "bg-win" : "bg-gold"}`} style={{ width: `${pct}%` }} />
-      </div>
-      </>
+        <div className="mt-3"><ChallengeGoal c={c} /></div>
       )}
-      {active && !cash && best > value ? <p className="mt-2 text-xs text-muted">Your best so far: {best} {unit}</p> : null}
+      {active && counted && best > value ? <p className="mt-2 text-xs text-muted">Your best so far: {best} {unit}</p> : null}
 
       <form action={active ? stopChallengeAction : deleteChallengeAction} className="mt-3 flex justify-end">
         <input type="hidden" name="id" value={c.id} />

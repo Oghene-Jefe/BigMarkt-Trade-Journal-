@@ -5,6 +5,7 @@ import { getOpenPositionsAction, type OpenPosition } from "@/lib/actions/open-po
 
 type Props = {
   accountId: string | null;
+  onCount?: (n: number) => void;
 };
 
 function fmtTime(d: string | null | undefined): string {
@@ -24,7 +25,7 @@ function fmtPrice(n: number | null): string {
   return n.toLocaleString(undefined, { maximumFractionDigits: 5 });
 }
 
-export default function OpenPositionsPanel({ accountId }: Props) {
+export default function OpenPositionsPanel({ accountId, onCount }: Props) {
   const [positions, setPositions] = useState<OpenPosition[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -32,12 +33,13 @@ export default function OpenPositionsPanel({ accountId }: Props) {
     try {
       const data = await getOpenPositionsAction(accountId);
       setPositions(data);
+      onCount?.(data.length);
     } catch {
       // silently fail — panel degrades gracefully
     } finally {
       setLoading(false);
     }
-  }, [accountId]);
+  }, [accountId, onCount]);
 
   useEffect(() => {
     refresh();
