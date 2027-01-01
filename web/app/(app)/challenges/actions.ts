@@ -38,6 +38,7 @@ export async function createChallengeAction(_: ChallengeActionState, fd: FormDat
   const { error } = await sb.from("challenges").insert(made.row);
   if (error) return { error: safeDbError(error, "Couldn't start the challenge.", "challenge_insert") };
   revalidatePath("/challenges");
+  revalidatePath("/dashboard");
   return { ok: true };
 }
 
@@ -75,6 +76,7 @@ export async function stopChallengeAction(fd: FormData) {
   const sb = await supabaseServer();
   await sb.from("challenges").update({ status: "abandoned" }).eq("id", id.data).eq("user_id", user.id);
   revalidatePath("/challenges");
+  revalidatePath("/dashboard");
 }
 
 export async function deleteChallengeAction(fd: FormData) {
@@ -84,4 +86,5 @@ export async function deleteChallengeAction(fd: FormData) {
   const sb = await supabaseServer();
   await sb.from("challenges").delete().eq("id", id.data).eq("user_id", user.id);
   revalidatePath("/challenges");
+  revalidatePath("/dashboard");
 }
